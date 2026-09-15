@@ -1,0 +1,220 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    --font-serif:
+        'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
+
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-brand-navy: #0F1C2E;
+    --color-brand-burgundy: #7D1838;
+    --color-brand-ivory: #F8F5EF;
+    --color-brand-stone: #E9E2D7;
+    --color-brand-charcoal: #20242B;
+    --color-brand-gold: #C8A96B;
+
+    --color-brand-background: var(--brand-background);
+    --color-brand-deep: var(--brand-deep);
+    --color-brand-surface: var(--brand-surface);
+    --color-brand-surface-raised: var(--brand-surface-raised);
+    --color-brand-muted: var(--brand-muted);
+    --color-brand-subtle: var(--brand-subtle);
+    --color-brand-burgundy-hover: var(--brand-burgundy-hover);
+    --color-brand-ivory-deep: var(--brand-ivory-deep);
+    --color-brand-success: var(--brand-success);
+    --color-brand-warning: var(--brand-warning);
+    --color-brand-info: var(--brand-info);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+    --background: #F8F5EF;
+    --foreground: #20242B;
+    --card: #FFFFFF;
+    --card-foreground: #20242B;
+    --popover: #FFFFFF;
+    --popover-foreground: #20242B;
+    --primary: #7D1838;
+    --primary-foreground: #FFFFFF;
+    --secondary: #E9E2D7;
+    --secondary-foreground: #20242B;
+    --muted: #EFEAE1;
+    --muted-foreground: #606873;
+    --accent: #E9E2D7;
+    --accent-foreground: #0F1C2E;
+    --destructive: #9B223B;
+    --destructive-foreground: #FFFFFF;
+    --border: #E9E2D7;
+    --input: #E9E2D7;
+    --ring: #C8A96B;
+    --chart-1: #7D1838;
+    --chart-2: #0F1C2E;
+    --chart-3: #285A42;
+    --chart-4: #C8A96B;
+    --chart-5: #606873;
+    --radius: 1rem;
+    --sidebar: #0F1C2E;
+    --sidebar-foreground: #F8F5EF;
+    --sidebar-primary: #7D1838;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #16273D;
+    --sidebar-accent-foreground: #F8F5EF;
+    --sidebar-border: #1B2F4A;
+    --sidebar-ring: #C8A96B;
+
+    --brand-background: #F8F5EF;
+    --brand-deep: #0F1C2E;
+    --brand-surface: #FFFFFF;
+    --brand-surface-raised: #EFEAE1;
+    --brand-muted: #606873;
+    --brand-subtle: #8A929E;
+    --brand-burgundy-hover: #63122B;
+    --brand-ivory-deep: #EFEAE1;
+    --brand-success: #285A42;
+    --brand-warning: #A16207;
+    --brand-info: #1D4ED8;
+}
+
+.dark {
+    --background: #0A1422;
+    --foreground: #F8F5EF;
+    --card: #0F1C2E;
+    --card-foreground: #F8F5EF;
+    --popover: #0F1C2E;
+    --popover-foreground: #F8F5EF;
+    --primary: #7D1838;
+    --primary-foreground: #FFFFFF;
+    --secondary: #16273D;
+    --secondary-foreground: #F8F5EF;
+    --muted: #16273D;
+    --muted-foreground: #94A3B8;
+    --accent: #16273D;
+    --accent-foreground: #F8F5EF;
+    --destructive: #9B223B;
+    --destructive-foreground: #FFFFFF;
+    --border: #1E334F;
+    --input: #233958;
+    --ring: #C8A96B;
+    --chart-1: #7D1838;
+    --chart-2: #38BDF8;
+    --chart-3: #34D399;
+    --chart-4: #C8A96B;
+    --chart-5: #94A3B8;
+    --sidebar: #0A1422;
+    --sidebar-foreground: #F8F5EF;
+    --sidebar-primary: #7D1838;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #16273D;
+    --sidebar-accent-foreground: #F8F5EF;
+    --sidebar-border: #1B2F4A;
+    --sidebar-ring: #C8A96B;
+
+    --brand-background: #0A1422;
+    --brand-deep: #0A1422;
+    --brand-surface: #0F1C2E;
+    --brand-surface-raised: #16273D;
+    --brand-muted: #94A3B8;
+    --brand-subtle: #64748B;
+    --brand-burgundy-hover: #9E2248;
+    --brand-ivory-deep: #16273D;
+    --brand-success: #34D399;
+    --brand-warning: #FBBF24;
+    --brand-info: #60A5FA;
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    html {
+        @apply scroll-smooth;
+    }
+
+    body {
+        @apply bg-background text-foreground antialiased;
+        font-feature-settings: 'kern' 1, 'liga' 1;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        @apply text-foreground;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+}
+
+@layer components {
+    .hms-select {
+        @apply h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3.5 text-sm text-foreground shadow-xs outline-none transition-all duration-200 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .hms-textarea {
+        @apply w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground shadow-xs outline-none transition-all duration-200 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20;
+    }
+}
+
+

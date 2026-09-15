@@ -1,0 +1,81 @@
+<?php
+
+use App\Models\Payment;
+use App\Models\Reservation;
+use App\Models\Room;
+use App\Models\User;
+use App\ReservationStatus;
+use App\UserRole;
+use Database\Seeders\DemoDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+
+uses(RefreshDatabase::class);
+
+/**
+ * @return list<string>
+ */
+function demoUserEmails(): array
+{
+    return [
+        'warrenyonting24@gmail.com',
+        'warrenyonting71@gmail.com',
+        'frontdesk@grandview.test',
+        'yontingwarren88@gmail.com',
+        'atwo6140@gmail.com',
+        'sofia.ramirez@grandview.test',
+        'daniel.cruz@grandview.test',
+        'amelia.tan@grandview.test',
+        'lucas.bennett@grandview.test',
+        'maya.villanueva@grandview.test',
+        'ethan.mendoza@grandview.test',
+    ];
+}
+
+test('demo seeder creates the required hotel dataset', function () {
+    Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
+
+    expect(User::query()->whereIn('email', demoUserEmails())->count())->toBe(11)
+        ->and(User::query()->where('role', UserRole::Customer)->whereIn('email', demoUserEmails())->count())->toBe(8)
+        ->and(Room::query()->whereIn('room_number', ['101', '102', '103', '104', '105', '201', '202', '203', '204', '205'])->count())->toBe(10)
+        ->and(Reservation::query()->where('notes', 'like', 'Demo seed:%')->count())->toBe(17)
+        ->and(Payment::query()->where('notes', 'Demo seed payment.')->count())->toBe(15);
+});
+
+test('demo seeder is idempotent and keeps payments valid', function () {
+    Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
+    Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
+
+    $reservations = Reservation::query()
+        ->where('notes', 'like', 'Demo seed:%')
+        ->with('payments')
+        ->get();
+
+    expect($reservations)->toHaveCount(17)
+        ->and(Payment::query()->where('notes', 'Demo seed payment.')->count())->toBe(15)
+        ->and($reservations->filter(fn (Reservation $reservation): bool => $reservation->total_paid > (float) $reservation->total_amount))->toBeEmpty()
+        ->and(Reservation::query()->select('reservation_number')->groupBy('reservation_number')->havingRaw('count(*) > 1')->count())->toBe(0)
+        ->and(Payment::query()->select('payment_number')->groupBy('payment_number')->havingRaw('count(*) > 1')->count())->toBe(0);
+});
+
+test('demo active reservations do not overlap on the same room', function () {
+    Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
+
+    $reservations = Reservation::query()
+        ->where('notes', 'like', 'Demo seed:%')
+        ->whereNot('status', ReservationStatus::Cancelled)
+        ->get();
+
+    $conflicts = 0;
+
+    foreach ($reservations as $reservation) {
+        $conflicts += $reservations
+            ->where('room_id', $reservation->room_id)
+            ->where('id', '>', $reservation->id)
+            ->filter(fn (Reservation $other): bool => $reservation->check_in_date < $other->check_out_date
+                && $reservation->check_out_date > $other->check_in_date)
+            ->count();
+    }
+
+    expect($conflicts)->toBe(0);
+});
