@@ -7,3 +7,7 @@ export type * from './payments';
 export type * from './reports';
 export type * from './staff';
 export type * from './ui';
+export type * from './night-audit';
+export type * from './audit';
+export type * from './roles';
+export type * from './reconciliations';

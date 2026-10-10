@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Reservation;
+use App\Models\Room;
 use App\ReservationStatus;
 use App\RoomStatus;
 use App\RoomType;
@@ -18,7 +19,7 @@ class UpdateRoomRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->isSuperAdmin() || $this->user()?->isAdmin();
+        return $this->user()?->can('rooms.update') ?? false;
     }
 
     /**
@@ -51,7 +52,7 @@ class UpdateRoomRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             $room = $this->route('room');
 
-            if (! $room || ! $this->filled('status')) {
+            if (! ($room instanceof Room) || ! $this->filled('status')) {
                 return;
             }
 

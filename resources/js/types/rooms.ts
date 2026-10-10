@@ -16,6 +16,7 @@ export type Room = {
     price_per_night: string;
     status: RoomStatus;
     description: string | null;
+    image_path?: string | null;
     image_url: string | null;
     is_active: boolean;
     is_available_for_dates?: boolean;

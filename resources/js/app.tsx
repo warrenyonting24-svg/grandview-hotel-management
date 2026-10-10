@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
+import { GrandviewLoadingProvider } from '@/components/grandview-loading-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -14,6 +15,8 @@ void createInertiaApp({
         switch (true) {
             case name === 'welcome':
                 return null;
+            case name === 'error':
+                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
@@ -26,15 +29,28 @@ void createInertiaApp({
     withApp(app) {
         return (
             <TooltipProvider delayDuration={0}>
-                {app}
-                <Toaster />
+                <GrandviewLoadingProvider>
+                    {app}
+                    <Toaster />
+                </GrandviewLoadingProvider>
             </TooltipProvider>
         );
     },
     progress: {
-        color: '#7d2838',
+        color: '#7D1838',
+        delay: 0,
+        showSpinner: false,
     },
 });
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// Gracefully dismiss initial HTML boot screen as soon as React hydrates
+if (typeof document !== 'undefined') {
+    const bootEl = document.getElementById('grandview-boot-screen');
+    if (bootEl) {
+        bootEl.style.opacity = '0';
+        setTimeout(() => bootEl.remove(), 250);
+    }
+}

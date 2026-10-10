@@ -23,7 +23,7 @@ class UpdateStaffRequest extends FormRequest
             return false;
         }
 
-        return $this->user()?->isSuperAdmin() || $this->user()?->isAdmin();
+        return $this->user()?->can('staff.update') || $this->user()?->can('users.edit') ?? false;
     }
 
     /**
@@ -48,6 +48,8 @@ class UpdateStaffRequest extends FormRequest
             'role' => ['required', Rule::in($allowedRoles)],
             'is_active' => ['boolean'],
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string'],
         ];
     }
 
@@ -59,6 +61,22 @@ class UpdateStaffRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             /** @var User $target */
             $target = $this->route('user');
+
+            if ($this->input('role') === UserRole::SuperAdmin->value && ! $target->isSuperAdmin()) {
+                if (! $this->user()?->isSuperAdmin()) {
+                    $validator->errors()->add('role', 'Only the Super Administrator may assign privileged roles.');
+
+                    return;
+                }
+
+                $existingSuperAdmin = User::where('role', UserRole::SuperAdmin)
+                    ->where('id', '!=', $target->id)
+                    ->exists();
+
+                if ($existingSuperAdmin) {
+                    $validator->errors()->add('role', 'Only one Super Administrator account is permitted in the system.');
+                }
+            }
 
             if ($target->isSuperAdmin() && $target->is_active) {
                 $activeSuperAdminCount = User::where('role', UserRole::SuperAdmin)
@@ -92,13 +110,16 @@ class UpdateStaffRequest extends FormRequest
     private function allowedRoles(): array
     {
         if ($this->user()?->isSuperAdmin()) {
-            return [
-                UserRole::SuperAdmin->value,
-                UserRole::Admin->value,
-                UserRole::Customer->value,
-            ];
+            return array_map(fn (UserRole $role) => $role->value, UserRole::activeCases());
         }
 
-        return [UserRole::Admin->value];
+        return [
+            UserRole::Manager->value,
+            UserRole::FrontDesk->value,
+            UserRole::Housekeeping->value,
+            UserRole::Finance->value,
+            UserRole::Admin->value,
+            UserRole::Customer->value,
+        ];
     }
 }

@@ -1,22 +1,37 @@
 import { Form, Head } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
+import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { login } from '@/routes';
 import { update } from '@/routes/password';
 
 type Props = {
     token: string;
     email: string;
-    passwordRules: string;
+    passwordRules?: string;
+    status?: string;
 };
 
-export default function ResetPassword({ token, email, passwordRules }: Props) {
+export default function ResetPassword({ token, email, passwordRules, status }: Props) {
     return (
         <>
-            <Head title="Reset password - Grandview Hotel & Suites" />
+            <Head title="Set New Password - Grandview Hotel & Suites" />
+
+            {/* Verification badge */}
+            <div className="mb-5 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <ShieldCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>One-Time Password verified. Enter your new password below.</span>
+            </div>
+
+            {status && (
+                <div className="mb-5 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-xs font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    {status}
+                </div>
+            )}
 
             <Form
                 {...update.form()}
@@ -28,8 +43,8 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                     <div className="grid gap-5">
                         {/* Email (Read only) */}
                         <div className="grid gap-1.5">
-                            <Label htmlFor="email" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
-                                Email address
+                            <Label htmlFor="email" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                                Account email
                             </Label>
                             <Input
                                 id="email"
@@ -38,14 +53,14 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 autoComplete="email"
                                 value={email}
                                 readOnly
-                                className="h-11 border-[#e4dfd7] bg-[#f5f2eb]/60 text-sm text-[#17263b]/70 cursor-not-allowed"
+                                className="h-11 bg-muted/60 text-muted-foreground cursor-not-allowed select-none"
                             />
                             <InputError message={errors.email} />
                         </div>
 
                         {/* New Password */}
                         <div className="grid gap-1.5">
-                            <Label htmlFor="password" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
+                            <Label htmlFor="password" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                                 New password
                             </Label>
                             <PasswordInput
@@ -56,15 +71,18 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 required
                                 placeholder="••••••••"
                                 passwordrules={passwordRules}
-                                className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                className="h-11 bg-card"
                             />
                             <InputError message={errors.password} />
+                            <p className="text-[11px] text-muted-foreground">
+                                Minimum 8 characters with a mix of letters, numbers, and symbols.
+                            </p>
                         </div>
 
                         {/* Confirm Password */}
                         <div className="grid gap-1.5">
-                            <Label htmlFor="password_confirmation" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
-                                Confirm password
+                            <Label htmlFor="password_confirmation" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                                Confirm new password
                             </Label>
                             <PasswordInput
                                 id="password_confirmation"
@@ -73,7 +91,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 required
                                 placeholder="••••••••"
                                 passwordrules={passwordRules}
-                                className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                className="h-11 bg-card"
                             />
                             <InputError message={errors.password_confirmation} />
                         </div>
@@ -81,13 +99,24 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                         {/* Submit */}
                         <Button
                             type="submit"
-                            className="mt-3 h-11 w-full bg-[#7d2838] text-sm font-medium text-white shadow-none transition-colors hover:bg-[#67202e]"
+                            className="mt-2 h-11 w-full text-sm font-medium"
+                            loading={processing}
+                            loadingText="Updating password..."
                             disabled={processing}
                             data-test="reset-password-button"
                         >
-                            {processing && <Spinner />}
-                            Reset password
+                            Update Password
                         </Button>
+
+                        <div className="border-t border-border pt-4 text-center text-xs text-muted-foreground">
+                            Cancel and return to{' '}
+                            <TextLink
+                                href={login()}
+                                className="font-medium text-brand-burgundy dark:text-brand-gold-text transition-colors hover:underline"
+                            >
+                                sign in
+                            </TextLink>
+                        </div>
                     </div>
                 )}
             </Form>
@@ -96,6 +125,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 }
 
 ResetPassword.layout = {
-    title: 'Create new password',
-    description: 'Please enter your new password below.',
+    title: 'Create New Password',
+    description: 'Ensure your account stays secure by setting a strong password.',
 };

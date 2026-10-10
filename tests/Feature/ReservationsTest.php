@@ -63,6 +63,7 @@ test('customer cannot access administrative reservations', function () {
     $this->get(route('reservations.edit', $reservation))->assertForbidden();
     $this->patch(route('reservations.update', $reservation), reservationPayload())->assertForbidden();
     $this->patch(route('reservations.cancel', $reservation))->assertForbidden();
+    $this->patch(route('reservations.approve', $reservation))->assertForbidden();
 });
 
 test('housekeeping cannot access reservations', function () {
@@ -310,8 +311,8 @@ test('customer cannot cancel a reservation', function () {
     expect($reservation->fresh()->status)->toBe(ReservationStatus::Confirmed);
 });
 
-test('front desk cannot cancel a reservation', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::FrontDesk]));
+test('customer cannot cancel a reservation they did not book', function () {
+    $this->actingAs(User::factory()->create(['role' => UserRole::Customer]));
     $reservation = Reservation::factory()->create(['status' => ReservationStatus::Confirmed]);
 
     $this->patch(route('reservations.cancel', $reservation))->assertForbidden();
@@ -662,8 +663,8 @@ test('unified booking rejects an occupied room without partial writes', function
         'guest_mode' => 'existing',
         'guest_id' => $guest->id,
         'room_id' => $room->id,
-        'check_in_date' => '2026-09-20',
-        'check_out_date' => '2026-09-22',
+        'check_in_date' => now()->toDateString(),
+        'check_out_date' => now()->addDays(2)->toDateString(),
         'adults' => 1,
         'amount_paid' => 100,
         'payment_method' => 'cash',
@@ -672,6 +673,74 @@ test('unified booking rejects an occupied room without partial writes', function
     expect(Reservation::count())->toBe(0)
         ->and(Payment::count())->toBe(0)
         ->and($room->fresh()->status)->toBe(RoomStatus::Occupied);
+});
+
+test('admin can approve a pending reservation', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $reservation = Reservation::factory()->create([
+        'status' => ReservationStatus::Pending,
+    ]);
+
+    $this->actingAs($admin)
+        ->patch(route('reservations.approve', $reservation))
+        ->assertRedirect();
+
+    expect($reservation->fresh()->status)->toBe(ReservationStatus::Confirmed);
+});
+
+test('super admin can approve a pending reservation', function () {
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $reservation = Reservation::factory()->create([
+        'status' => ReservationStatus::Pending,
+    ]);
+
+    $this->actingAs($superAdmin)
+        ->patch(route('reservations.approve', $reservation))
+        ->assertRedirect();
+
+    expect($reservation->fresh()->status)->toBe(ReservationStatus::Confirmed);
+});
+
+test('approval fails if reservation is already confirmed or cancelled', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+    $confirmed = Reservation::factory()->create(['status' => ReservationStatus::Confirmed]);
+    $this->actingAs($admin)
+        ->patch(route('reservations.approve', $confirmed))
+        ->assertSessionHasErrors(['status']);
+
+    $cancelled = Reservation::factory()->create(['status' => ReservationStatus::Cancelled]);
+    $this->actingAs($admin)
+        ->patch(route('reservations.approve', $cancelled))
+        ->assertSessionHasErrors(['status']);
+});
+
+test('approval re-checks room availability and fails when an overlapping reservation exists', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $room = Room::factory()->create(['status' => RoomStatus::Available]);
+
+    $checkIn = '2026-11-01';
+    $checkOut = '2026-11-05';
+
+    $pending = Reservation::factory()->create([
+        'room_id' => $room->id,
+        'status' => ReservationStatus::Pending,
+        'check_in_date' => $checkIn,
+        'check_out_date' => $checkOut,
+    ]);
+
+    Reservation::factory()->create([
+        'room_id' => $room->id,
+        'status' => ReservationStatus::Confirmed,
+        'check_in_date' => '2026-11-02',
+        'check_out_date' => '2026-11-04',
+    ]);
+
+    $this->actingAs($admin)
+        ->patch(route('reservations.approve', $pending))
+        ->assertSessionHasErrors(['room_id']);
+
+    expect($pending->fresh()->status)->toBe(ReservationStatus::Pending);
 });
 
 function reservationPayload(): array

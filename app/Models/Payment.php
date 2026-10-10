@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,6 +25,12 @@ use Illuminate\Support\Str;
     'status',
     'reference_number',
     'notes',
+    'recorded_by_user_id',
+    'proof_path',
+    'reversed_at',
+    'reversed_by_user_id',
+    'reversal_reason',
+    'refund_reference',
 ])]
 class Payment extends Model
 {
@@ -46,7 +54,45 @@ class Payment extends Model
             'payment_method' => PaymentMethod::class,
             'payment_date' => 'date',
             'status' => PaymentStatus::class,
+            'reversed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Attributes hidden from serialization (the private storage path is never exposed).
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'proof_path',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $appends = [
+        'has_proof',
+    ];
+
+    public function getHasProofAttribute(): bool
+    {
+        return $this->proof_path !== null;
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by_user_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reversedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reversed_by_user_id');
     }
 
     /**
@@ -55,6 +101,24 @@ class Payment extends Model
     public function reservation(): BelongsTo
     {
         return $this->belongsTo(Reservation::class);
+    }
+
+    /**
+     * @return HasOne<PaymentVerification, $this>
+     */
+    public function verification(): HasOne
+    {
+        return $this->hasOne(PaymentVerification::class);
+    }
+
+    /**
+     * @return BelongsToMany<CashReconciliation, $this>
+     */
+    public function cashReconciliations(): BelongsToMany
+    {
+        return $this->belongsToMany(CashReconciliation::class, 'cash_reconciliation_payments')
+            ->withPivot(['payment_method', 'amount'])
+            ->withTimestamps();
     }
 
     /**
@@ -67,11 +131,14 @@ class Payment extends Model
 
             $query->where(function (Builder $query) use ($like): void {
                 $query->where('payment_number', 'like', $like)
+                    ->orWhere('reference_number', 'like', $like)
                     ->orWhereHas('reservation', function (Builder $query) use ($like): void {
                         $query->where('reservation_number', 'like', $like)
                             ->orWhereHas('guest', function (Builder $query) use ($like): void {
                                 $query->where('first_name', 'like', $like)
-                                    ->orWhere('last_name', 'like', $like);
+                                    ->orWhere('last_name', 'like', $like)
+                                    ->orWhere('email', 'like', $like)
+                                    ->orWhereRaw("CONCAT(first_name, ' ', last_name) like ?", [$like]);
                             });
                     });
             });
@@ -103,12 +170,32 @@ class Payment extends Model
     }
 
     /**
+     * @param  Builder<Payment>  $query
+     */
+    public function scopeFilterDateRange(Builder $query, ?string $from, ?string $to): void
+    {
+        $query
+            ->when($from, fn (Builder $query, string $from) => $query->whereDate('payment_date', '>=', $from))
+            ->when($to, fn (Builder $query, string $to) => $query->whereDate('payment_date', '<=', $to));
+    }
+
+    /**
+     * @param  Builder<Payment>  $query
+     */
+    public function scopeFilterAmountRange(Builder $query, mixed $min, mixed $max): void
+    {
+        $query
+            ->when(is_numeric($min), fn (Builder $query) => $query->where('amount', '>=', $min))
+            ->when(is_numeric($max), fn (Builder $query) => $query->where('amount', '<=', $max));
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
-    public static function createWithGeneratedNumber(array $attributes): static
+    public static function createWithGeneratedNumber(array $attributes): self
     {
-        return DB::transaction(function () use ($attributes): static {
-            $payment = static::create([
+        return DB::transaction(function () use ($attributes): self {
+            $payment = self::create([
                 ...$attributes,
                 'payment_number' => 'PAY-TEMP-'.Str::uuid(),
             ]);

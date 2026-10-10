@@ -44,6 +44,13 @@ class StoreCustomerBookingRequest extends FormRequest
             'guest_date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'guest_notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'reference_number' => [
+                'nullable',
+                Rule::requiredIf(fn () => in_array($this->input('payment_method'), ['bank_transfer', 'gcash'], true)),
+                'string',
+                'max:100',
+            ],
+            'payment_notes' => ['nullable', 'string', 'max:500'],
             'special_requests' => ['nullable', 'string', 'max:2000'],
         ];
     }

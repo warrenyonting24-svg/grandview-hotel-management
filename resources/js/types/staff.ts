@@ -1,4 +1,11 @@
-export type StaffRole = 'super_admin' | 'admin' | 'customer';
+export type StaffRole =
+    | 'super_admin'
+    | 'admin'
+    | 'manager'
+    | 'front_desk'
+    | 'housekeeping'
+    | 'finance'
+    | 'customer';
 
 export type StaffUser = {
     id: number;
@@ -6,7 +13,13 @@ export type StaffUser = {
     email: string;
     role: StaffRole;
     is_active: boolean;
+    avatar?: string | null;
+    email_verified_at?: string | null;
+    roles?: string[];
+    direct_permissions?: string[];
+    all_permissions?: string[];
     created_at: string | null;
+    updated_at?: string | null;
 };
 
 export type RoleOption = {

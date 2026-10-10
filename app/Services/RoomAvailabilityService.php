@@ -6,6 +6,7 @@ use App\Models\Reservation;
 use App\Models\Room;
 use App\ReservationStatus;
 use App\RoomStatus;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class RoomAvailabilityService
@@ -27,13 +28,18 @@ class RoomAvailabilityService
      */
     public function availableRooms(string $checkIn, string $checkOut): Collection
     {
+        $isSameDay = Carbon::parse($checkIn)->isToday();
+
         return Room::query()
             ->where('is_active', true)
-            ->where('status', RoomStatus::Available)
+            ->where('status', '!=', RoomStatus::Maintenance)
+            ->when($isSameDay, function ($query): void {
+                $query->where('status', '!=', RoomStatus::Occupied);
+            })
             ->whereDoesntHave('reservations', function ($query) use ($checkIn, $checkOut): void {
                 $query->whereIn('status', $this->blockingStatuses())
-                    ->where('check_in_date', '<', $checkOut)
-                    ->where('check_out_date', '>', $checkIn);
+                    ->whereDate('check_in_date', '<', $checkOut)
+                    ->whereDate('check_out_date', '>', $checkIn);
             })
             ->orderBy('room_number')
             ->get(['id', 'room_number', 'room_type', 'floor', 'capacity', 'price_per_night', 'status', 'description', 'image_path']);

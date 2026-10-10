@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\GuestIdType;
-use App\UserRole;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,10 +14,7 @@ class StoreGuestRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return in_array($this->user()?->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-        ], true);
+        return $this->user()?->can('guests.create') ?? false;
     }
 
     /**
@@ -51,6 +47,7 @@ class StoreGuestRequest extends FormRequest
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['required', 'boolean'],
+            'confirm_duplicate' => ['nullable', 'boolean'],
         ];
     }
 }

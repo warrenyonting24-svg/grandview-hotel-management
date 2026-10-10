@@ -23,6 +23,19 @@ use Illuminate\Support\Facades\Storage;
     'image_path',
     'is_active',
 ])]
+/**
+ * @property int $id
+ * @property string $room_number
+ * @property RoomType $room_type
+ * @property int $floor
+ * @property int $capacity
+ * @property string|float $price_per_night
+ * @property RoomStatus $status
+ * @property string|null $description
+ * @property string|null $image_path
+ * @property-read string|null $image_url
+ * @property bool $is_active
+ */
 class Room extends Model
 {
     /** @use HasFactory<RoomFactory> */

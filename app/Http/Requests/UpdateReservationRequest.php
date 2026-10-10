@@ -6,7 +6,6 @@ use App\Models\Guest;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\ReservationStatus;
-use App\UserRole;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -18,12 +17,7 @@ class UpdateReservationRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $authorizedRole = in_array($this->user()?->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-        ], true);
-
-        if (! $authorizedRole) {
+        if (! ($this->user()?->can('reservations.update') ?? false)) {
             return false;
         }
 
@@ -76,15 +70,15 @@ class UpdateReservationRequest extends FormRequest
             $reservation = $this->route('reservation');
 
             if ($this->filled('guest_id')) {
-                $guest = Guest::find($this->input('guest_id'));
-                if ($guest && ! $guest->is_active) {
+                $guest = Guest::query()->find($this->input('guest_id'));
+                if ($guest instanceof Guest && ! $guest->is_active) {
                     $validator->errors()->add('guest_id', 'Inactive guests cannot be reserved.');
                 }
             }
 
             if ($this->filled('room_id')) {
-                $room = Room::find($this->input('room_id'));
-                if ($room && ! $room->is_active) {
+                $room = Room::query()->find($this->input('room_id'));
+                if ($room instanceof Room && ! $room->is_active) {
                     $validator->errors()->add('room_id', 'Inactive rooms cannot be reserved.');
                 }
             }

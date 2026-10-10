@@ -12,6 +12,10 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            frontDeskCounts?: {
+                arrivals: number;
+                departures: number;
+            } | null;
             [key: string]: unknown;
         };
     }

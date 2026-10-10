@@ -31,15 +31,15 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            className="rounded-[3px] py-2 text-sidebar-foreground/80 hover:bg-white/[0.06] hover:text-sidebar-foreground data-[state=open]:bg-white/[0.06]"
+                            className="h-auto rounded-xl p-2 text-sidebar-foreground transition-all hover:bg-white/[0.08] hover:text-white data-[state=open]:bg-white/[0.10] data-[state=open]:text-white"
                             data-test="sidebar-menu-button"
                         >
-                            <UserInfo user={auth.user} />
-                            <ChevronsUpDown className="ml-auto size-3.5 text-sidebar-foreground/40" />
+                            <UserInfo user={auth.user} textColor="light" />
+                            <ChevronsUpDown className="ml-auto size-3.5 text-sidebar-foreground/50" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-[5px] border border-border/80 bg-popover p-1 shadow-sm"
+                        className="w-(--radix-dropdown-menu-trigger-width) min-w-64 rounded-xl border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
                         align="end"
                         side={
                             isMobile

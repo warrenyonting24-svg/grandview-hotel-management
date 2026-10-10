@@ -14,28 +14,48 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Laravel\Fortify\Contracts\PasskeyUser;
-use Laravel\Fortify\PasskeyAuthenticatable;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
  * @property string $name
  * @property UserRole $role
  * @property string $email
+ * @property string|null $avatar_path
+ * @property-read string|null $avatar
  * @property bool $is_active
  * @property Carbon|null $email_verified_at
  * @property string $password
- * @property bool $two_factor_enabled
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'role', 'is_active'])]
+#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'avatar_path'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements MustVerifyEmailContract, PasskeyUser
+class User extends Authenticatable implements MustVerifyEmailContract
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, MustVerifyEmail, Notifiable, PasskeyAuthenticatable;
+    use HasFactory, HasRoles, MustVerifyEmail, Notifiable;
+
+    /**
+     * @var list<string>
+     */
+    protected $appends = ['avatar'];
+
+    public function getAvatarAttribute(): ?string
+    {
+        if (! $this->avatar_path) {
+            return null;
+        }
+
+        if (str_starts_with($this->avatar_path, 'http://') || str_starts_with($this->avatar_path, 'https://')) {
+            return $this->avatar_path;
+        }
+
+        return Storage::disk('public')->url($this->avatar_path);
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -49,8 +69,25 @@ class User extends Authenticatable implements MustVerifyEmailContract, PasskeyUs
             'is_active' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'two_factor_enabled' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (User $user): void {
+            if ($user->role !== null && ! empty($user->role->value)) {
+                try {
+                    $roleName = $user->role->value;
+                    if (Role::query()->where('name', $roleName)->where('guard_name', 'web')->exists()) {
+                        if (! $user->hasRole($roleName)) {
+                            $user->syncRoles([$roleName]);
+                        }
+                    }
+                } catch (\Throwable) {
+                    // Ignore during initial migration/table setup
+                }
+            }
+        });
     }
 
     public function isSuperAdmin(): bool
@@ -63,6 +100,26 @@ class User extends Authenticatable implements MustVerifyEmailContract, PasskeyUs
         return $this->role === UserRole::Admin;
     }
 
+    public function isManager(): bool
+    {
+        return $this->role === UserRole::Manager;
+    }
+
+    public function isFrontDesk(): bool
+    {
+        return $this->role === UserRole::FrontDesk;
+    }
+
+    public function isHousekeeping(): bool
+    {
+        return $this->role === UserRole::Housekeeping;
+    }
+
+    public function isFinance(): bool
+    {
+        return $this->role === UserRole::Finance;
+    }
+
     public function isCustomer(): bool
     {
         return $this->role === UserRole::Customer;
@@ -73,14 +130,19 @@ class User extends Authenticatable implements MustVerifyEmailContract, PasskeyUs
         return $this->isSuperAdmin();
     }
 
-    public function hasRole(UserRole ...$roles): bool
+    public function hasUserRole(UserRole ...$roles): bool
     {
         return in_array($this->role, $roles, true);
     }
 
     public function canAccessAdministrativeModules(): bool
     {
-        return in_array($this->role, [UserRole::SuperAdmin, UserRole::Admin], true);
+        return $this->role !== null && $this->role !== UserRole::Customer && $this->role->isStaff();
+    }
+
+    public function hasPermissionViaRoleMatrix(string $permission): bool
+    {
+        return $this->role?->hasPermission($permission) ?? false;
     }
 
     /**
@@ -89,5 +151,21 @@ class User extends Authenticatable implements MustVerifyEmailContract, PasskeyUs
     public function reservations(): HasMany
     {
         return $this->hasMany(Reservation::class, 'customer_id');
+    }
+
+    /**
+     * @return HasMany<PaymentVerification, $this>
+     */
+    public function paymentVerifications(): HasMany
+    {
+        return $this->hasMany(PaymentVerification::class, 'verified_by_user_id');
+    }
+
+    /**
+     * @return HasMany<AuditLog, $this>
+     */
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class);
     }
 }

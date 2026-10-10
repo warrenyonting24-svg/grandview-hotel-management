@@ -29,7 +29,7 @@ export default function Register({ passwordRules }: Props) {
                         <div className="grid gap-5">
                             {/* Full Name */}
                             <div className="grid gap-1.5">
-                                <Label htmlFor="name" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
+                                <Label htmlFor="name" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                                     Full name
                                 </Label>
                                 <Input
@@ -41,14 +41,14 @@ export default function Register({ passwordRules }: Props) {
                                     autoComplete="name"
                                     name="name"
                                     placeholder="Enter your name"
-                                    className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                    className="h-11 bg-card"
                                 />
                                 <InputError message={errors.name} />
                             </div>
 
                             {/* Email */}
                             <div className="grid gap-1.5">
-                                <Label htmlFor="email" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
+                                <Label htmlFor="email" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                                     Email address
                                 </Label>
                                 <Input
@@ -59,14 +59,14 @@ export default function Register({ passwordRules }: Props) {
                                     autoComplete="email"
                                     name="email"
                                     placeholder="email@example.com"
-                                    className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                    className="h-11 bg-card"
                                 />
                                 <InputError message={errors.email} />
                             </div>
 
                             {/* Password */}
                             <div className="grid gap-1.5">
-                                <Label htmlFor="password" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
+                                <Label htmlFor="password" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                                     Password
                                 </Label>
                                 <PasswordInput
@@ -77,14 +77,14 @@ export default function Register({ passwordRules }: Props) {
                                     name="password"
                                     placeholder="••••••••"
                                     passwordrules={passwordRules}
-                                    className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                    className="h-11 bg-card"
                                 />
                                 <InputError message={errors.password} />
                             </div>
 
                             {/* Password Confirmation */}
                             <div className="grid gap-1.5">
-                                <Label htmlFor="password_confirmation" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
+                                <Label htmlFor="password_confirmation" className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                                     Confirm password
                                 </Label>
                                 <PasswordInput
@@ -95,7 +95,7 @@ export default function Register({ passwordRules }: Props) {
                                     name="password_confirmation"
                                     placeholder="••••••••"
                                     passwordrules={passwordRules}
-                                    className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                    className="h-11 bg-card"
                                 />
                                 <InputError message={errors.password_confirmation} />
                             </div>
@@ -103,22 +103,23 @@ export default function Register({ passwordRules }: Props) {
                             {/* Submit */}
                             <Button
                                 type="submit"
-                                className="mt-3 h-11 w-full bg-[#7d2838] text-sm font-medium text-white shadow-none transition-colors hover:bg-[#67202e]"
+                                className="mt-3 h-11 w-full"
                                 tabIndex={5}
+                                loading={processing}
+                                loadingText="Creating account..."
                                 disabled={processing}
                                 data-test="register-user-button"
                             >
-                                {processing && <Spinner />}
                                 Create account
                             </Button>
                         </div>
 
-                        <div className="border-t border-[#e4dfd7] pt-5 text-center text-xs text-[#17263b]/70">
+                        <div className="border-t border-border pt-5 text-center text-xs text-muted-foreground">
                             Already registered?{' '}
                             <TextLink
                                 href={login()}
                                 tabIndex={6}
-                                className="font-medium text-[#7d2838] transition-colors hover:text-[#67202e] hover:underline"
+                                className="font-medium text-brand-burgundy dark:text-rose-400 transition-colors hover:underline"
                             >
                                 Sign in
                             </TextLink>

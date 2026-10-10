@@ -20,19 +20,19 @@ export default function DeleteUser() {
     const passwordInput = useRef<HTMLInputElement>(null);
 
     return (
-        <div className="space-y-5 rounded-2xl border border-[#D7B4B7] bg-[#FFF7F7] p-5 sm:p-6">
+        <div className="space-y-5 rounded-2xl border border-[#D7B4B7] dark:border-rose-900/40 bg-[#FFF7F7] dark:bg-card p-5 sm:p-6 shadow-xs">
             <Heading
                 variant="small"
                 title="Delete account"
                 description="Permanently remove your account and all associated hotel records."
             />
 
-            <div className="space-y-4 rounded-xl border border-[#E7C9CE] bg-white/70 p-4">
-                <div className="space-y-1 text-[#7D1838]">
-                    <p className="text-sm font-semibold uppercase tracking-[0.18em]">
+            <div className="space-y-4 rounded-xl border border-[#E7C9CE] dark:border-rose-900/30 bg-white/70 dark:bg-rose-950/20 p-4">
+                <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#7D1838] dark:text-rose-400">
                         Warning
                     </p>
-                    <p className="text-sm leading-relaxed">
+                    <p className="text-sm leading-relaxed text-[#7D1838]/90 dark:text-rose-200/90">
                         This action cannot be undone. Please proceed with caution.
                     </p>
                 </div>

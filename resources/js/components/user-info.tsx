@@ -1,41 +1,74 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/utils';
 import type { User, UserRole } from '@/types';
 
 const roleDisplayLabels: Record<UserRole, string> = {
     super_admin: 'Super Admin',
-    admin: 'Admin / Manager',
+    admin: 'Admin',
+    manager: 'Manager',
     front_desk: 'Front Desk',
+    housekeeping: 'Housekeeping',
+    finance: 'Finance',
     customer: 'Customer',
 };
 
 export function UserInfo({
     user,
     showEmail = false,
+    textColor = 'auto',
 }: {
     user: User;
     showEmail?: boolean;
+    textColor?: 'dark' | 'light' | 'auto';
 }) {
     const getInitials = useInitials();
 
     return (
         <>
-            <Avatar className="h-7 w-7 overflow-hidden rounded-[3px]">
+            <Avatar className="size-8 shrink-0 overflow-hidden rounded-lg border border-[#C8A96B]/30">
                 <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-[3px] bg-brand-burgundy/80 text-[10px] font-semibold tracking-wide text-white">
+                <AvatarFallback className="rounded-lg bg-brand-burgundy font-serif text-[11px] font-semibold tracking-wide text-white">
                     {getInitials(user.name)}
                 </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate text-[13px] font-medium text-sidebar-foreground">
+                <span
+                    className={cn(
+                        'truncate text-[13px] font-semibold',
+                        textColor === 'light'
+                            ? 'text-sidebar-foreground'
+                            : textColor === 'dark'
+                              ? 'text-foreground'
+                              : 'text-foreground group-data-[slot=sidebar-menu-button]:text-sidebar-foreground'
+                    )}
+                >
                     {user.name}
                 </span>
                 {showEmail && (
-                    <span className="truncate text-[11px] text-sidebar-foreground/50">
+                    <span
+                        className={cn(
+                            'truncate text-[11px] font-normal',
+                            textColor === 'light'
+                                ? 'text-sidebar-foreground/75'
+                                : textColor === 'dark'
+                                  ? 'text-muted-foreground'
+                                  : 'text-muted-foreground group-data-[slot=sidebar-menu-button]:text-sidebar-foreground/75'
+                        )}
+                    >
                         {user.email}
                     </span>
                 )}
-                <span className="truncate text-[10px] tracking-[0.06em] text-sidebar-foreground/45 uppercase">
+                <span
+                    className={cn(
+                        'truncate text-[10px] font-bold tracking-[0.14em] uppercase',
+                        textColor === 'light'
+                            ? 'text-[#C8A96B]'
+                            : textColor === 'dark'
+                              ? 'text-brand-gold-text dark:text-[#C8A96B]'
+                              : 'text-brand-gold-text dark:text-[#C8A96B] group-data-[slot=sidebar-menu-button]:text-[#C8A96B]'
+                    )}
+                >
                     {roleDisplayLabels[user.role] ?? user.role}
                 </span>
             </div>

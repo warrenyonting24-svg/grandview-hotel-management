@@ -17,15 +17,23 @@ class RoleMiddleware
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
+
+        abort_unless($user !== null && $user->is_active, 403);
+
+        // Super Admin has full administrative access across all staff routes
+        if ($user->isSuperAdmin() && ! in_array('customer', $roles, true)) {
+            return $next($request);
+        }
+
         $allowedRoles = array_values(array_filter(
             array_map(fn (string $role) => UserRole::tryFrom($role), $roles),
             fn (?UserRole $role) => $role !== null,
         ));
 
-        abort_unless(
-            $user !== null && $user->is_active && in_array($user->role, $allowedRoles, true),
-            403,
-        );
+        $hasEnumMatch = in_array($user->role, $allowedRoles, true);
+        $hasSpatieMatch = $user->hasAnyRole($roles);
+
+        abort_unless($hasEnumMatch || $hasSpatieMatch, 403);
 
         return $next($request);
     }

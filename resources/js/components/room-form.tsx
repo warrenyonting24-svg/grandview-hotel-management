@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import RoomController from '@/actions/App/Http/Controllers/RoomController';
 import InputError from '@/components/input-error';
 import RoomImage from '@/components/room-image';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -50,7 +51,7 @@ export default function RoomForm({ room, roomTypes, statuses }: Props) {
                 <>
                     <div className="border-b border-border pb-4">
                         <p className="text-[10px] font-semibold tracking-[0.14em] text-brand-burgundy uppercase">Room information</p>
-                        <p className="text-muted-foreground mt-1 text-sm">Keep the room record accurate for reservations and front desk operations.</p>
+                        <p className="text-muted-foreground mt-1 text-sm">Keep the room record accurate for reservations and property operations.</p>
                     </div>
                     <div className="grid gap-6 sm:grid-cols-2">
                         <div className="grid gap-2">
@@ -210,6 +211,7 @@ export default function RoomForm({ room, roomTypes, statuses }: Props) {
 
                     <div className="flex flex-wrap items-center gap-3">
                         <Button type="submit" disabled={processing}>
+                            {processing && <Loader2 className="mr-1.5 size-4 animate-spin" />}
                             {processing
                                 ? 'Saving...'
                                 : isEditing

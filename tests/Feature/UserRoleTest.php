@@ -84,9 +84,7 @@ test('legacy admin-only roles without access receive 403 on protected routes', f
     $this->get(route('staff.index'))->assertForbidden();
 })->with([
     UserRole::Owner,
-    UserRole::Manager,
     UserRole::Receptionist,
     UserRole::Accountant,
-    UserRole::Housekeeping,
     UserRole::Maintenance,
 ]);

@@ -18,7 +18,7 @@ const badgeVariants = cva(
         outline:
           "border-border bg-background text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         gold:
-          "border-[#C8A96B]/40 bg-[#C8A96B]/15 text-[#8C6D27] dark:text-[#E2C78E] font-medium",
+          "border-brand-gold/40 bg-brand-gold/15 text-brand-gold-text font-medium",
       },
     },
     defaultVariants: {

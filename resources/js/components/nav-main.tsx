@@ -13,11 +13,11 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
     return groups.map((group) => (
-        <SidebarGroup key={group.label} className="px-0 py-0 first:pt-0 [&+&]:mt-5">
-            <SidebarGroupLabel className="mb-1 px-3 text-[10px] font-semibold tracking-[0.18em] text-sidebar-foreground/38">
+        <SidebarGroup key={group.label} className="px-0 py-0 first:pt-0 [&+&]:mt-5.5">
+            <SidebarGroupLabel className="mb-1.5 px-3 text-[10px] font-semibold tracking-[0.20em] text-sidebar-foreground/45 uppercase">
                 {group.label}
             </SidebarGroupLabel>
-            <SidebarMenu className="gap-0.5">
+            <SidebarMenu className="gap-1">
                 {group.items.map((item) => {
                     const isActive =
                         !item.disabled && isCurrentOrParentUrl(item.href);
@@ -28,7 +28,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                                 disabled={item.disabled}
                                 isActive={isActive}
                                 tooltip={{ children: item.title }}
-                                className="rounded-xl border-0 py-2.5 text-[13px] font-normal text-sidebar-foreground/75 hover:bg-white/[0.08] hover:text-sidebar-foreground data-[active=true]:bg-white/[0.12] data-[active=true]:font-medium data-[active=true]:text-white transition-all"
+                                className="rounded-xl border-0 py-2.5 text-[13px] font-normal text-sidebar-foreground/80 transition-all hover:bg-white/[0.08] hover:text-white data-[active=true]:bg-brand-burgundy data-[active=true]:font-medium data-[active=true]:text-white"
                             >
                                 {item.disabled ? (
                                     <span
@@ -36,7 +36,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                                         aria-disabled="true"
                                     >
                                         {item.icon && (
-                                            <item.icon className="size-[15px] shrink-0 opacity-50" />
+                                            <item.icon className="size-4 shrink-0 opacity-50" />
                                         )}
                                         <span className="min-w-0 flex-1 truncate">
                                             {item.title}
@@ -46,10 +46,15 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                                     <Link href={item.href} prefetch className="flex w-full items-center gap-2.5 px-3">
                                         {item.icon && (
                                             <item.icon
-                                                className={`size-[15px] shrink-0 transition-all ${isActive ? 'text-[#C8A96B] opacity-100 scale-105' : 'opacity-50'}`}
+                                                className={`size-4 shrink-0 transition-all ${isActive ? 'text-[#C8A96B] opacity-100' : 'text-sidebar-foreground/70 opacity-60'}`}
                                             />
                                         )}
-                                        <span className={isActive ? 'text-white font-medium' : ''}>{item.title}</span>
+                                        <span className={`min-w-0 flex-1 truncate ${isActive ? 'font-medium text-white' : ''}`}>{item.title}</span>
+                                        {item.badge !== undefined && item.badge !== null && item.badge !== '' && (
+                                            <span className="ml-auto inline-flex items-center rounded-full bg-brand-burgundy/80 px-2 py-0.5 font-mono text-[10px] font-medium tracking-tight text-[#E2C78E]">
+                                                {item.badge}
+                                            </span>
+                                        )}
                                     </Link>
                                 )}
                             </SidebarMenuButton>

@@ -101,14 +101,25 @@ test('email is optional when creating a guest', function () {
     ]);
 });
 
-test('duplicate guest emails are allowed', function () {
+test('duplicate guest emails are allowed when confirmed', function () {
     Guest::factory()->create(['email' => 'shared@example.com']);
     $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
 
+    // Without confirmation, potential duplicate is detected and redirected back
+    $this->from(route('guests.create'))
+        ->post(route('guests.store'), [
+            ...guestPayload(),
+            'email' => 'shared@example.com',
+        ])
+        ->assertRedirect(route('guests.create'))
+        ->assertSessionHas('potential_duplicates');
+
+    // With confirmation, deliberate creation proceeds
     $this->post(route('guests.store'), [
         ...guestPayload(),
         'email' => 'shared@example.com',
-    ])->assertRedirect();
+        'confirm_duplicate' => true,
+    ])->assertRedirect(route('guests.index', absolute: false));
 
     expect(Guest::where('email', 'shared@example.com')->count())->toBe(2);
 });
@@ -235,6 +246,67 @@ test('customer cannot deactivate a guest through status or update', function () 
     ])->assertForbidden();
 
     expect($guest->fresh()->is_active)->toBeTrue();
+});
+
+test('authorized staff can view guest profile with all props and stay data', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $survivingGuest = Guest::factory()->create(['first_name' => 'Primary', 'last_name' => 'Account']);
+    $guest = Guest::factory()->create([
+        'merged_into_guest_id' => $survivingGuest->id,
+        'merged_at' => now(),
+    ]);
+
+    $response = $this->actingAs($admin)->get(route('guests.show', $guest));
+
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('guests/show')
+            ->where('guest.id', $guest->id)
+            ->where('guest.merged_into_guest_id', $survivingGuest->id)
+            ->has('reservations.data')
+            ->has('stats')
+            ->has('financials')
+            ->where('canEdit', true)
+            ->where('canManage', true)
+            ->where('canUpdateStayDetails', true)
+        );
+});
+
+test('front desk can view guest profile but has canEdit false and canUpdateStayDetails true', function () {
+    $frontDesk = User::factory()->create(['role' => UserRole::FrontDesk]);
+    $guest = Guest::factory()->create();
+
+    $response = $this->actingAs($frontDesk)->get(route('guests.show', $guest));
+
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('guests/show')
+            ->where('guest.id', $guest->id)
+            ->where('canEdit', false)
+            ->where('canManage', false)
+            ->where('canUpdateStayDetails', true)
+        );
+});
+
+test('unauthorized users receive 403 when attempting to view guest profile', function (UserRole $role) {
+    $user = User::factory()->create(['role' => $role]);
+    $guest = Guest::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('guests.show', $guest))
+        ->assertForbidden();
+})->with([
+    UserRole::Customer,
+    UserRole::Housekeeping,
+    UserRole::Maintenance,
+]);
+
+test('viewing non-existent guest profile returns 404', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+    $this->actingAs($admin)
+        ->get('/guests/999999')
+        ->assertNotFound();
 });
 
 function guestPayload(): array

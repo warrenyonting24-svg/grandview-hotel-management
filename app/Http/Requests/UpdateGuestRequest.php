@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\GuestIdType;
-use App\UserRole;
+use App\Models\Guest;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,10 +15,11 @@ class UpdateGuestRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return in_array($this->user()?->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-        ], true);
+        $guest = $this->route('guest');
+
+        return $guest instanceof Guest
+            ? ($this->user()?->can('update', $guest) ?? false)
+            : ($this->user()?->can('guests.update') ?? false);
     }
 
     /**

@@ -1,4 +1,5 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import GuestController from '@/actions/App/Http/Controllers/GuestController';
 import InputError from '@/components/input-error';
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Guest, GuestIdType } from '@/types';
+import type { Guest, GuestIdType, DuplicateMatch } from '@/types';
 
 type Props = {
     guest?: Guest;
@@ -34,6 +35,15 @@ export default function GuestForm({
         ? GuestController.update.form(guest.id)
         : GuestController.store.form();
     const [isActive, setIsActive] = useState(guest?.is_active ?? true);
+    const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+
+    const page = usePage<{
+        flash?: {
+            potential_duplicates?: DuplicateMatch[];
+            warning?: string;
+        };
+    }>();
+    const potentialDuplicates = page.props.flash?.potential_duplicates ?? [];
 
     return (
         <Form
@@ -43,11 +53,93 @@ export default function GuestForm({
         >
             {({ processing, errors }) => (
                 <>
+                    {potentialDuplicates.length > 0 && !isEditing && (
+                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-5 text-foreground space-y-3">
+                            <div className="flex items-start justify-between">
+                                <div>
+                                    <h3 className="font-semibold text-amber-500 text-sm tracking-wide uppercase">
+                                        Potential Duplicate Profile(s) Detected
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        Existing guest profile(s) share contact or identity details with this submission. Review before creating a new record.
+                                    </p>
+                                </div>
+                                <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs font-medium text-amber-400">
+                                    {potentialDuplicates.length} match(es)
+                                </span>
+                            </div>
+
+                            <div className="space-y-2 mt-2">
+                                {potentialDuplicates.map((dup) => (
+                                    <div
+                                        key={dup.guest.id}
+                                        className="flex items-center justify-between rounded border border-border bg-card/60 p-3 text-xs"
+                                    >
+                                        <div>
+                                            <div className="font-medium text-foreground text-sm">
+                                                {dup.guest.first_name} {dup.guest.last_name}
+                                                <span className="ml-2 font-mono text-xs text-muted-foreground">
+                                                    #{dup.guest.id}
+                                                </span>
+                                            </div>
+                                            <div className="text-muted-foreground mt-0.5 space-x-3">
+                                                {dup.guest.email && <span>{dup.guest.email}</span>}
+                                                {dup.guest.phone && <span>{dup.guest.phone}</span>}
+                                                {dup.guest.id_number && <span>ID: {dup.guest.id_number}</span>}
+                                            </div>
+                                            <div className="flex gap-1.5 mt-1.5">
+                                                {(dup.reasons ?? []).map((r, i) => (
+                                                    <span
+                                                        key={i}
+                                                        className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-400 font-mono"
+                                                    >
+                                                        {r}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            asChild
+                                        >
+                                            <Link href={GuestController.show(dup.guest.id)}>
+                                                View Profile
+                                            </Link>
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="pt-2 border-t border-amber-500/20">
+                                <label className="flex items-start gap-2.5 cursor-pointer text-xs font-medium">
+                                    <input
+                                        type="hidden"
+                                        name="confirm_duplicate"
+                                        value={confirmDuplicate ? '1' : '0'}
+                                    />
+                                    <Checkbox
+                                        id="confirm_duplicate"
+                                        checked={confirmDuplicate}
+                                        onCheckedChange={(checked) =>
+                                            setConfirmDuplicate(checked === true)
+                                        }
+                                        className="mt-0.5"
+                                    />
+                                    <span>
+                                        I confirm this is a genuinely new guest and not a duplicate profile. Proceed with creation.
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                    )}
+
                     <section className="grid gap-5 border-t border-border pt-6 first:border-t-0 first:pt-0">
                         <div>
                             <p className="text-brand-gold text-[10px] font-semibold tracking-[0.18em] uppercase">Guest information</p>
                             <h2 className="mt-1 font-serif text-xl text-foreground">Identity and contact</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">Identity and contact details used by the front desk.</p>
+                            <p className="mt-1 text-sm text-muted-foreground">Identity and contact details for guest records and reservations.</p>
                         </div>
                         <div className="grid gap-6 sm:grid-cols-2">
                             <div className="grid gap-2">
@@ -225,6 +317,7 @@ export default function GuestForm({
 
                     <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center">
                         <Button type="submit" disabled={processing}>
+                            {processing && <Loader2 className="mr-1.5 size-4 animate-spin" />}
                             {processing
                                 ? 'Saving...'
                                 : isEditing

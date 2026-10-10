@@ -16,9 +16,9 @@ test('unauthenticated users are redirected to login from staff routes', function
 });
 
 test('super admin can view staff list', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -28,9 +28,9 @@ test('super admin can view staff list', function () {
 });
 
 test('admin cannot access staff routes', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-    $this->actingAs($manager)
+    $this->actingAs($admin)
         ->get(route('staff.index'))
         ->assertForbidden();
 });
@@ -64,11 +64,11 @@ test('non-management roles receive 403 on staff routes', function (UserRole $rol
 ]);
 
 test('staff list can be searched by name or email', function () {
-    $owner = User::factory()->create(['name' => 'Root Owner', 'email' => 'root@hotel.com', 'role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['name' => 'Super Admin', 'email' => 'superadmin@hotel.com', 'role' => UserRole::SuperAdmin]);
     $alice = User::factory()->create(['name' => 'Alice Smith', 'email' => 'alice@hotel.com', 'role' => UserRole::Admin]);
     $bob = User::factory()->create(['name' => 'Bob Jones', 'email' => 'bob@hotel.com', 'role' => UserRole::Customer]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.index', ['search' => 'Alice']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -76,7 +76,7 @@ test('staff list can be searched by name or email', function () {
             ->where('staff.data.0.email', 'alice@hotel.com')
             ->has('staff.data', 1));
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.index', ['search' => 'bob@hotel.com']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -86,11 +86,11 @@ test('staff list can be searched by name or email', function () {
 });
 
 test('staff list can be filtered by role', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
     User::factory()->create(['role' => UserRole::Admin]);
     User::factory()->create(['role' => UserRole::Customer]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.index', ['role' => 'admin']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -100,11 +100,11 @@ test('staff list can be filtered by role', function () {
 });
 
 test('staff list can be filtered by active and inactive status', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
     User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
     $inactive = User::factory()->create(['role' => UserRole::Admin, 'is_active' => false]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.index', ['status' => 'inactive']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -114,32 +114,32 @@ test('staff list can be filtered by active and inactive status', function () {
 });
 
 test('super admin can view create staff form with all active roles', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.create'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('staff/create')
-            ->has('allowedRoles', 4)
+            ->has('allowedRoles', count(UserRole::activeCases()))
             ->where('allowedRoles.0.value', 'super_admin'));
 });
 
 test('admin cannot view create staff form', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-    $this->actingAs($manager)
+    $this->actingAs($admin)
         ->get(route('staff.create'))
         ->assertForbidden();
 });
 
 test('super admin can create staff with an active role', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
 
-    $response = $this->actingAs($owner)
+    $response = $this->actingAs($superAdmin)
         ->post(route('staff.store'), [
-            'name' => 'Second Owner',
-            'email' => 'secondowner@hotel.com',
+            'name' => 'Second Admin',
+            'email' => 'secondadmin@hotel.com',
             'role' => UserRole::Admin->value,
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
@@ -148,19 +148,19 @@ test('super admin can create staff with an active role', function () {
 
     $response->assertRedirect(route('staff.index'));
     $this->assertDatabaseHas('users', [
-        'email' => 'secondowner@hotel.com',
+        'email' => 'secondadmin@hotel.com',
         'role' => UserRole::Admin->value,
         'is_active' => true,
     ]);
 });
 
 test('admin cannot create staff through the restricted staff route', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-    $response = $this->actingAs($manager)
+    $response = $this->actingAs($admin)
         ->post(route('staff.store'), [
-            'name' => 'Front Desk Staff',
-            'email' => 'frontdesk@hotel.com',
+            'name' => 'Guest Services Staff',
+            'email' => 'guestservices@hotel.com',
             'role' => UserRole::Customer->value,
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
@@ -170,11 +170,11 @@ test('admin cannot create staff through the restricted staff route', function ()
 });
 
 test('admin cannot create a super admin', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
 
-    $response = $this->actingAs($manager)
+    $response = $this->actingAs($admin)
         ->post(route('staff.store'), [
-            'name' => 'Sneaky Owner',
+            'name' => 'Sneaky Admin',
             'email' => 'sneaky@hotel.com',
             'role' => UserRole::SuperAdmin->value,
             'password' => 'Password123!',
@@ -188,20 +188,20 @@ test('admin cannot create a super admin', function () {
 });
 
 test('super admin can edit staff and update details', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
     $staff = User::factory()->create(['role' => UserRole::Admin]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->get(route('staff.edit', $staff))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('staff/edit')
             ->where('staffUser.id', $staff->id));
 
-    $response = $this->actingAs($owner)
+    $response = $this->actingAs($superAdmin)
         ->patch(route('staff.update', $staff), [
             'name' => 'Updated Admin',
-            'email' => 'updated.receptionist@hotel.com',
+            'email' => 'updated.admin@hotel.com',
             'role' => UserRole::Customer->value,
             'is_active' => true,
         ]);
@@ -210,57 +210,91 @@ test('super admin can edit staff and update details', function () {
     $this->assertDatabaseHas('users', [
         'id' => $staff->id,
         'name' => 'Updated Admin',
-        'email' => 'updated.receptionist@hotel.com',
+        'email' => 'updated.admin@hotel.com',
         'role' => UserRole::Customer->value,
     ]);
 });
 
 test('admin cannot view edit form or update a super admin', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
 
-    $this->actingAs($manager)
-        ->get(route('staff.edit', $owner))
+    $this->actingAs($admin)
+        ->get(route('staff.edit', $superAdmin))
         ->assertForbidden();
 
-    $this->actingAs($manager)
-        ->patch(route('staff.update', $owner), [
-            'name' => 'Hacked Owner',
-            'email' => $owner->email,
+    $this->actingAs($admin)
+        ->patch(route('staff.update', $superAdmin), [
+            'name' => 'Hacked Admin',
+            'email' => $superAdmin->email,
             'role' => UserRole::Admin->value,
         ])
         ->assertForbidden();
 });
 
-test('admin cannot promote staff to super admin', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
-    $receptionist = User::factory()->create(['role' => UserRole::Customer]);
+test('cannot create a second super admin when a super admin already exists', function () {
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
 
-    $response = $this->actingAs($manager)
-        ->patch(route('staff.update', $receptionist), [
-            'name' => $receptionist->name,
-            'email' => $receptionist->email,
+    $response = $this->actingAs($superAdmin)
+        ->post(route('staff.store'), [
+            'name' => 'Second Super Admin',
+            'email' => 'secondsuper@hotel.com',
+            'role' => UserRole::SuperAdmin->value,
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'is_active' => true,
+        ]);
+
+    $response->assertSessionHasErrors('role');
+    $this->assertDatabaseMissing('users', [
+        'email' => 'secondsuper@hotel.com',
+    ]);
+});
+
+test('cannot promote staff to super admin when a super admin already exists', function () {
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $targetStaff = User::factory()->create(['role' => UserRole::Admin]);
+
+    $response = $this->actingAs($superAdmin)
+        ->patch(route('staff.update', $targetStaff), [
+            'name' => $targetStaff->name,
+            'email' => $targetStaff->email,
+            'role' => UserRole::SuperAdmin->value,
+        ]);
+
+    $response->assertSessionHasErrors('role');
+    expect($targetStaff->fresh()->role)->toBe(UserRole::Admin);
+});
+
+test('admin cannot promote staff to super admin', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $targetStaff = User::factory()->create(['role' => UserRole::Customer]);
+
+    $response = $this->actingAs($admin)
+        ->patch(route('staff.update', $targetStaff), [
+            'name' => $targetStaff->name,
+            'email' => $targetStaff->email,
             'role' => UserRole::SuperAdmin->value,
         ]);
 
     $response->assertForbidden();
     $this->assertDatabaseHas('users', [
-        'id' => $receptionist->id,
+        'id' => $targetStaff->id,
         'role' => UserRole::Customer->value,
     ]);
 });
 
 test('super admin can toggle active status of staff', function () {
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
     $staff = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->patch(route('staff.status', $staff))
         ->assertRedirect();
 
     expect($staff->fresh()->is_active)->toBeFalse();
 
-    $this->actingAs($owner)
+    $this->actingAs($superAdmin)
         ->patch(route('staff.status', $staff))
         ->assertRedirect();
 
@@ -268,50 +302,50 @@ test('super admin can toggle active status of staff', function () {
 });
 
 test('admin cannot toggle status of a super admin', function () {
-    $manager = User::factory()->create(['role' => UserRole::Admin]);
-    $owner = User::factory()->create(['role' => UserRole::SuperAdmin, 'is_active' => true]);
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin, 'is_active' => true]);
 
-    $this->actingAs($manager)
-        ->patch(route('staff.status', $owner))
+    $this->actingAs($admin)
+        ->patch(route('staff.status', $superAdmin))
         ->assertForbidden();
 
-    expect($owner->fresh()->is_active)->toBeTrue();
+    expect($superAdmin->fresh()->is_active)->toBeTrue();
 });
 
 test('cannot deactivate the final active super admin via status toggle', function () {
-    $soleOwner = User::factory()->create(['role' => UserRole::SuperAdmin, 'is_active' => true]);
+    $soleSuperAdmin = User::factory()->create(['role' => UserRole::SuperAdmin, 'is_active' => true]);
 
-    $response = $this->actingAs($soleOwner)
-        ->patch(route('staff.status', $soleOwner));
+    $response = $this->actingAs($soleSuperAdmin)
+        ->patch(route('staff.status', $soleSuperAdmin));
 
     $response->assertSessionHasErrors('status');
-    expect($soleOwner->fresh()->is_active)->toBeTrue();
+    expect($soleSuperAdmin->fresh()->is_active)->toBeTrue();
 });
 
 test('cannot deactivate or demote the final active super admin via update', function () {
-    $soleOwner = User::factory()->create(['role' => UserRole::SuperAdmin, 'is_active' => true]);
+    $soleSuperAdmin = User::factory()->create(['role' => UserRole::SuperAdmin, 'is_active' => true]);
 
-    $response = $this->actingAs($soleOwner)
-        ->patch(route('staff.update', $soleOwner), [
-            'name' => $soleOwner->name,
-            'email' => $soleOwner->email,
+    $response = $this->actingAs($soleSuperAdmin)
+        ->patch(route('staff.update', $soleSuperAdmin), [
+            'name' => $soleSuperAdmin->name,
+            'email' => $soleSuperAdmin->email,
             'role' => UserRole::SuperAdmin->value,
             'is_active' => false,
         ]);
 
     $response->assertSessionHasErrors('is_active');
-    expect($soleOwner->fresh()->is_active)->toBeTrue();
+    expect($soleSuperAdmin->fresh()->is_active)->toBeTrue();
 
-    $responseDemote = $this->actingAs($soleOwner)
-        ->patch(route('staff.update', $soleOwner), [
-            'name' => $soleOwner->name,
-            'email' => $soleOwner->email,
+    $responseDemote = $this->actingAs($soleSuperAdmin)
+        ->patch(route('staff.update', $soleSuperAdmin), [
+            'name' => $soleSuperAdmin->name,
+            'email' => $soleSuperAdmin->email,
             'role' => UserRole::Admin->value,
             'is_active' => true,
         ]);
 
     $responseDemote->assertSessionHasErrors('role');
-    expect($soleOwner->fresh()->role)->toBe(UserRole::SuperAdmin);
+    expect($soleSuperAdmin->fresh()->role)->toBe(UserRole::SuperAdmin);
 });
 
 test('deactivated staff cannot log in', function () {

@@ -14,6 +14,7 @@ export type NavItem = {
     isActive?: boolean;
     disabled?: boolean;
     roles?: UserRole[];
+    badge?: string | number;
 };
 
 export type NavGroup = {

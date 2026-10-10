@@ -1,13 +1,12 @@
 import { Form, Head } from '@inertiajs/react';
+import { useGrandviewLoading } from '@/components/grandview-loading-provider';
 import InputError from '@/components/input-error';
-import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
@@ -18,11 +17,10 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
+    const { showLoader } = useGrandviewLoading();
     return (
         <>
             <Head title="Sign in - Grandview Hotel & Suites" />
-
-            <PasskeyVerify />
 
             {status && (
                 <div className="mb-6 border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-xs font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -33,6 +31,9 @@ export default function Login({ status, canResetPassword }: Props) {
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
+                onSuccess={() => {
+                    showLoader('Signing in...', 'Preparing your Grandview experience...');
+                }}
                 className="flex flex-col gap-6"
             >
                 {({ processing, errors }) => (
@@ -40,7 +41,7 @@ export default function Login({ status, canResetPassword }: Props) {
                         <div className="grid gap-5">
                             {/* Email */}
                             <div className="grid gap-1.5">
-                                <Label htmlFor="email" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
+                                <Label htmlFor="email" className="text-xs font-semibold tracking-wider text-foreground/80 uppercase">
                                     Email address
                                 </Label>
                                 <Input
@@ -52,27 +53,16 @@ export default function Login({ status, canResetPassword }: Props) {
                                     tabIndex={1}
                                     autoComplete="email"
                                     placeholder="email@example.com"
-                                    className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                    className="h-11"
                                 />
                                 <InputError message={errors.email} />
                             </div>
 
                             {/* Password */}
                             <div className="grid gap-1.5">
-                                <div className="flex items-center justify-between">
-                                    <Label htmlFor="password" className="text-xs font-semibold tracking-wider text-[#17263b]/70 uppercase">
-                                        Password
-                                    </Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="text-xs font-medium text-[#7d2838] transition-colors hover:text-[#67202e] hover:underline"
-                                            tabIndex={5}
-                                        >
-                                            Forgot password?
-                                        </TextLink>
-                                    )}
-                                </div>
+                                <Label htmlFor="password" className="text-xs font-semibold tracking-wider text-foreground/80 uppercase">
+                                    Password
+                                </Label>
                                 <PasswordInput
                                     id="password"
                                     name="password"
@@ -80,9 +70,20 @@ export default function Login({ status, canResetPassword }: Props) {
                                     tabIndex={2}
                                     autoComplete="current-password"
                                     placeholder="••••••••"
-                                    className="h-11 border-[#e4dfd7] bg-white text-sm text-[#17263b] placeholder:text-[#17263b]/40 focus-visible:border-[#7d2838] focus-visible:ring-1 focus-visible:ring-[#7d2838]"
+                                    className="h-11"
                                 />
                                 <InputError message={errors.password} />
+                                {canResetPassword && (
+                                    <div className="flex justify-end pt-0.5">
+                                        <TextLink
+                                            href={request()}
+                                            className="text-xs font-medium text-brand-burgundy dark:text-brand-gold-text transition-colors hover:underline"
+                                            tabIndex={5}
+                                        >
+                                            Forgot password?
+                                        </TextLink>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Remember me */}
@@ -91,9 +92,8 @@ export default function Login({ status, canResetPassword }: Props) {
                                     id="remember"
                                     name="remember"
                                     tabIndex={3}
-                                    className="border-[#e4dfd7] data-[state=checked]:bg-[#7d2838] data-[state=checked]:border-[#7d2838]"
                                 />
-                                <Label htmlFor="remember" className="text-xs font-normal text-[#17263b]/75 cursor-pointer">
+                                <Label htmlFor="remember" className="text-xs font-normal text-muted-foreground cursor-pointer">
                                     Remember this device
                                 </Label>
                             </div>
@@ -101,22 +101,24 @@ export default function Login({ status, canResetPassword }: Props) {
                             {/* Submit */}
                             <Button
                                 type="submit"
-                                className="mt-3 h-11 w-full bg-[#7d2838] text-sm font-medium text-white shadow-none transition-colors hover:bg-[#67202e]"
+                                variant="default"
+                                className="mt-3 h-11 w-full text-sm font-medium"
                                 tabIndex={4}
+                                loading={processing}
+                                loadingText="Signing in..."
                                 disabled={processing}
                                 data-test="login-button"
                             >
-                                {processing && <Spinner />}
                                 Sign in
                             </Button>
                         </div>
 
-                        <div className="border-t border-[#e4dfd7] pt-5 text-center text-xs text-[#17263b]/70">
+                        <div className="border-t border-border pt-5 text-center text-xs text-muted-foreground">
                             Don&apos;t have an account?{' '}
                             <TextLink
                                 href={register()}
                                 tabIndex={6}
-                                className="font-medium text-[#7d2838] transition-colors hover:text-[#67202e] hover:underline"
+                                className="font-medium text-brand-burgundy dark:text-brand-gold-text transition-colors hover:underline"
                             >
                                 Register here
                             </TextLink>

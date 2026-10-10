@@ -4,19 +4,8 @@ use App\Models\User;
 use App\UserRole;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
-use Laravel\Fortify\Features;
 
 test('security page is displayed', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-    Features::twoFactorAuthentication([
-        'confirm' => true,
-        'confirmPassword' => true,
-    ]);
-    Features::passkeys([
-        'confirmPassword' => true,
-    ]);
-
     $user = User::factory()->create(['role' => UserRole::Admin]);
 
     $this->actingAs($user)
@@ -24,48 +13,17 @@ test('security page is displayed', function () {
         ->get(route('security.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/security')
-            ->where('canManagePasskeys', true)
-            ->where('passkeys', [])
-            ->where('canManageTwoFactor', true)
-            ->where('twoFactorEnabled', false),
+            ->has('passwordRules'),
         );
 });
 
-test('security page requires password confirmation when enabled', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
+test('security page requires password confirmation', function () {
     $user = User::factory()->create(['role' => UserRole::Admin]);
-
-    Features::twoFactorAuthentication([
-        'confirm' => true,
-        'confirmPassword' => true,
-    ]);
 
     $response = $this->actingAs($user)
         ->get(route('security.edit'));
 
     $response->assertRedirect(route('password.confirm'));
-});
-
-test('security page renders without two factor when feature is disabled', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-    config(['fortify.features' => []]);
-
-    $user = User::factory()->create(['role' => UserRole::Admin]);
-
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get(route('security.edit'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/security')
-            ->where('canManagePasskeys', false)
-            ->where('passkeys', [])
-            ->where('canManageTwoFactor', false)
-            ->missing('twoFactorEnabled')
-            ->missing('requiresConfirmation'),
-        );
 });
 
 test('password can be updated', function () {
@@ -128,29 +86,6 @@ test('customer can update their own password', function () {
     expect(Hash::check('customer-new-password', $user->refresh()->password))->toBeTrue();
 });
 
-test('password changes preserve two factor authentication and passkeys', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-    $this->skipUnlessFortifyHas(Features::passkeys());
-
-    $user = User::factory()->withTwoFactor()->create(['role' => UserRole::Customer]);
-    $user->passkeys()->create([
-        'name' => 'Test passkey',
-        'credential_id' => 'credential-id',
-        'credential' => ['public-key' => 'key'],
-    ]);
-
-    $this->actingAs($user)
-        ->put(route('user-password.update'), [
-            'current_password' => 'password',
-            'password' => 'new-password',
-            'password_confirmation' => 'new-password',
-        ])
-        ->assertSessionHasNoErrors();
-
-    expect($user->refresh()->hasEnabledTwoFactorAuthentication())->toBeTrue()
-        ->and($user->passkeys()->where('credential_id', 'credential-id')->exists())->toBeTrue();
-});
-
 test('correct password must be provided to update password', function () {
     $user = User::factory()->create(['role' => UserRole::Admin]);
 
@@ -187,14 +122,14 @@ test('users cannot update another account password', function () {
         ->and(Hash::check('password', $customer->refresh()->password))->toBeTrue();
 });
 
-test('front desk users cannot access password changes', function () {
-    $user = User::factory()->create(['role' => UserRole::FrontDesk]);
+test('admin users with profile access can update their password', function () {
+    $user = User::factory()->create(['role' => UserRole::Admin]);
 
     $this->actingAs($user)
         ->put(route('user-password.update'), [
             'current_password' => 'password',
-            'password' => 'new-password',
-            'password_confirmation' => 'new-password',
+            'password' => 'NewSecurePass1!',
+            'password_confirmation' => 'NewSecurePass1!',
         ])
-        ->assertForbidden();
+        ->assertRedirect();
 });

@@ -16,7 +16,7 @@ class StoreRoomRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->isSuperAdmin() || $this->user()?->isAdmin();
+        return $this->user()?->can('rooms.create') ?? false;
     }
 
     /**

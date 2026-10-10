@@ -2,6 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Reservation;
+use App\Models\Room;
+use App\ReservationStatus;
+use App\RoomStatus;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +46,25 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'flash' => [
+                'toast' => $request->session()->get('toast'),
+                'success' => $request->session()->get('success'),
+                'info' => $request->session()->get('info'),
+                'potential_duplicates' => $request->session()->get('potential_duplicates'),
+                'warning' => $request->session()->get('warning'),
+                'error' => $request->session()->get('error'),
+            ],
+            'frontDeskCounts' => fn () => $request->user()?->canAccessAdministrativeModules()
+                ? [
+                    'arrivals' => Reservation::where('status', ReservationStatus::Confirmed)
+                        ->whereDate('check_in_date', now()->toDateString())
+                        ->count(),
+                    'departures' => Reservation::where('status', ReservationStatus::CheckedIn)
+                        ->whereDate('check_out_date', now()->toDateString())
+                        ->count(),
+                    'cleaning' => Room::active()->where('status', RoomStatus::Cleaning)->count(),
+                ]
+                : null,
         ];
     }
 }

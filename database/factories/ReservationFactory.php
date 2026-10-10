@@ -44,4 +44,12 @@ class ReservationFactory extends Factory
             'notes' => fake()->optional()->sentence(),
         ];
     }
+
+    public function noShow(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ReservationStatus::NoShow,
+            'no_show_at' => Carbon::now(),
+        ]);
+    }
 }

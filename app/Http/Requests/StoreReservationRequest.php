@@ -8,7 +8,6 @@ use App\Models\Reservation;
 use App\Models\Room;
 use App\PaymentMethod;
 use App\RoomStatus;
-use App\UserRole;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -22,10 +21,7 @@ class StoreReservationRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return in_array($this->user()?->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-        ], true);
+        return $this->user()?->can('reservations.create') ?? false;
     }
 
     /**
@@ -72,6 +68,7 @@ class StoreReservationRequest extends FormRequest
             'payment_date' => ['required', 'date'],
             'reference_number' => ['nullable', 'string', 'max:255'],
             'payment_notes' => ['nullable', 'string', 'max:2000'],
+            'confirm_duplicate' => ['nullable', 'boolean'],
             'special_requests' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
@@ -84,16 +81,22 @@ class StoreReservationRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             if ($this->filled('guest_id')) {
-                $guest = Guest::find($this->input('guest_id'));
-                if ($guest && ! $guest->is_active) {
+                $guest = Guest::query()->find($this->input('guest_id'));
+                if ($guest instanceof Guest && ! $guest->is_active) {
                     $validator->errors()->add('guest_id', 'Inactive guests cannot be reserved.');
                 }
             }
 
             if ($this->filled('room_id')) {
-                $room = Room::find($this->input('room_id'));
-                if ($room && (! $room->is_active || $room->status !== RoomStatus::Available)) {
-                    $validator->errors()->add('room_id', 'The selected room is no longer available.');
+                $room = Room::query()->find($this->input('room_id'));
+                if ($room instanceof Room) {
+                    if (! $room->is_active) {
+                        $validator->errors()->add('room_id', 'The selected room is inactive.');
+                    } elseif ($room->status === RoomStatus::Maintenance) {
+                        $validator->errors()->add('room_id', 'The selected room is currently under maintenance.');
+                    } elseif ($this->filled('check_in_date') && \Illuminate\Support\Carbon::parse($this->input('check_in_date'))->isToday() && $room->status === RoomStatus::Occupied) {
+                        $validator->errors()->add('room_id', 'The selected room is currently occupied and unavailable for same-day arrival.');
+                    }
                 }
             }
 
@@ -112,10 +115,11 @@ class StoreReservationRequest extends FormRequest
 
             if ($this->filled('amount_paid') && is_numeric($this->input('amount_paid')) &&
                 $this->filled(['room_id', 'check_in_date', 'check_out_date'])) {
-                $room = Room::find($this->input('room_id'));
+                $room = Room::query()->find($this->input('room_id'));
                 $checkIn = Carbon::parse($this->input('check_in_date'));
                 $checkOut = Carbon::parse($this->input('check_out_date'));
-                $total = (float) ($room?->price_per_night ?? 0) * $checkIn->diffInDays($checkOut);
+                $pricePerNight = $room instanceof Room ? (float) $room->price_per_night : 0.0;
+                $total = $pricePerNight * $checkIn->diffInDays($checkOut);
 
                 if ((float) $this->input('amount_paid') > round($total, 2)) {
                     $validator->errors()->add('amount_paid', 'Amount paid cannot exceed the total amount.');

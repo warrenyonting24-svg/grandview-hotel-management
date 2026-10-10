@@ -145,6 +145,93 @@ test('customer dashboard treats cancelled and checked-out stays as history', fun
             ->where('recentReservations.1.id', $cancelled->id));
 });
 
+test('customer dashboard detects overdue checkout when checked-in stay checkout date has passed', function () {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+    $overdueStay = Reservation::factory()->create([
+        'customer_id' => $customer->id,
+        'status' => ReservationStatus::CheckedIn,
+        'check_in_date' => now()->subDays(5)->toDateString(),
+        'check_out_date' => now()->subDay()->toDateString(),
+    ]);
+
+    $this->actingAs($customer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('primaryReservation.id', $overdueStay->id)
+            ->where('isOverdueCheckout', true)
+            ->where('stayPhase', 'overdue_checkout'));
+});
+
+test('customer dashboard identifies active in-residence stays when checkout date is future or today', function () {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+    $activeStay = Reservation::factory()->create([
+        'customer_id' => $customer->id,
+        'status' => ReservationStatus::CheckedIn,
+        'check_in_date' => now()->subDay()->toDateString(),
+        'check_out_date' => now()->addDays(2)->toDateString(),
+    ]);
+
+    $this->actingAs($customer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('primaryReservation.id', $activeStay->id)
+            ->where('isOverdueCheckout', false)
+            ->where('stayPhase', 'in_residence'));
+});
+
+test('customer dashboard distinguishes arriving today and upcoming stays', function () {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+    $arrivingToday = Reservation::factory()->create([
+        'customer_id' => $customer->id,
+        'status' => ReservationStatus::Confirmed,
+        'check_in_date' => now()->toDateString(),
+        'check_out_date' => now()->addDays(2)->toDateString(),
+    ]);
+
+    $this->actingAs($customer)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('primaryReservation.id', $arrivingToday->id)
+            ->where('stayPhase', 'arriving_today'));
+});
+
+test('customer dashboard strictly isolates data between customers', function () {
+    $customerA = User::factory()->create(['role' => UserRole::Customer, 'name' => 'Alice Guest']);
+    $customerB = User::factory()->create(['role' => UserRole::Customer, 'name' => 'Bob Traveler']);
+
+    $resA = Reservation::factory()->create([
+        'customer_id' => $customerA->id,
+        'status' => ReservationStatus::Confirmed,
+        'check_in_date' => now()->addDays(2)->toDateString(),
+        'check_out_date' => now()->addDays(4)->toDateString(),
+    ]);
+
+    $resB = Reservation::factory()->create([
+        'customer_id' => $customerB->id,
+        'status' => ReservationStatus::Confirmed,
+        'check_in_date' => now()->addDays(3)->toDateString(),
+        'check_out_date' => now()->addDays(5)->toDateString(),
+    ]);
+
+    // Customer A only sees Res A
+    $this->actingAs($customerA)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('customerName', 'Alice Guest')
+            ->where('primaryReservation.id', $resA->id)
+            ->has('recentReservations', 1)
+            ->where('recentReservations.0.id', $resA->id));
+
+    // Customer B only sees Res B
+    $this->actingAs($customerB)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('customerName', 'Bob Traveler')
+            ->where('primaryReservation.id', $resB->id)
+            ->has('recentReservations', 1)
+            ->where('recentReservations.0.id', $resB->id));
+});
+
 test('admin can access administrative dashboard data', function () {
     $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
 
@@ -157,10 +244,10 @@ test('admin can access administrative dashboard data', function () {
             ->where('userRole', UserRole::Admin->value));
 });
 
-test('housekeeping gets 403 when accessing dashboard', function () {
+test('housekeeping can access dashboard', function () {
     $this->actingAs(User::factory()->create(['role' => UserRole::Housekeeping]));
 
-    $this->get(route('dashboard'))->assertForbidden();
+    $this->get(route('dashboard'))->assertOk();
 });
 
 test('maintenance gets 403 when accessing dashboard', function () {

@@ -33,7 +33,6 @@ class UserFactory extends Factory
             'is_active' => true,
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
-            'two_factor_enabled' => false,
         ];
     }
 
@@ -47,13 +46,38 @@ class UserFactory extends Factory
         ]);
     }
 
-    /**
-     * Indicate that the model has two-factor authentication configured.
-     */
-    public function withTwoFactor(): static
+    public function superAdmin(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'two_factor_enabled' => true,
-        ]);
+        return $this->state(fn () => ['role' => UserRole::SuperAdmin]);
+    }
+
+    public function manager(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Manager]);
+    }
+
+    public function frontDesk(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::FrontDesk]);
+    }
+
+    public function housekeeping(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Housekeeping]);
+    }
+
+    public function finance(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Finance]);
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Admin]);
+    }
+
+    public function customer(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::Customer]);
     }
 }

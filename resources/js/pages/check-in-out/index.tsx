@@ -1,13 +1,24 @@
-import { Form, Head, router } from '@inertiajs/react';
-import { LogIn, LogOut, Search, X } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    FileText,
+    Loader2,
+    LogIn,
+    LogOut,
+    Printer,
+    Search,
+    UserX,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
-import CheckInOutController, {
-    checkIn,
-    checkOut,
-    index,
-} from '@/actions/App/Http/Controllers/CheckInOutController';
+import CheckInOutController, { index } from '@/actions/App/Http/Controllers/CheckInOutController';
+import { folio, noShow, registrationCard } from '@/actions/App/Http/Controllers/ReservationController';
+import { CheckInModal } from '@/components/check-in-out/check-in-modal';
+import { CheckOutModal } from '@/components/check-in-out/check-out-modal';
 import Heading from '@/components/heading';
+import { PageShell } from '@/components/page-shell';
 import ReservationStatusBadge from '@/components/reservation-status-badge';
+import { RoomStatusBadge } from '@/components/room-status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -18,12 +29,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import type { Reservation } from '@/types';
+import { formatCurrency, titleize } from '@/lib/format';
+import type { Reservation, RoomStatus } from '@/types';
 
 type Props = {
     arrivals: Reservation[];
     departures: Reservation[];
     canManage: boolean;
+    canOverride?: boolean;
     filters: { search?: string };
 };
 
@@ -33,31 +46,40 @@ const formatDate = (dateStr?: string | null) => {
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-const formatCurrency = (val: string | number) => {
-    const num = typeof val === 'string' ? parseFloat(val) : val;
-    return `₱${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
-
 function EmptyRow({ colSpan, message }: { colSpan: number; message: string }) {
     return (
         <tr>
-            <td colSpan={colSpan} className="text-muted-foreground px-4 py-10 text-center text-sm">
+            <td colSpan={colSpan} className="text-muted-foreground px-4 py-12 text-center text-xs">
                 {message}
             </td>
         </tr>
     );
 }
 
-export default function CheckInOutIndex({ arrivals, departures, canManage, filters }: Props) {
+export default function CheckInOutIndex({
+    arrivals,
+    departures,
+    canManage,
+    canOverride = false,
+    filters,
+}: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [isSearching, setIsSearching] = useState(false);
+    const [activeTab, setActiveTab] = useState<'all' | 'arrivals' | 'departures'>('all');
+
+    // Shared modal target states
     const [checkInTarget, setCheckInTarget] = useState<Reservation | null>(null);
     const [checkOutTarget, setCheckOutTarget] = useState<Reservation | null>(null);
+
+    // No-Show state
+    const [noShowTarget, setNoShowTarget] = useState<Reservation | null>(null);
+    const [isMarkingNoShow, setIsMarkingNoShow] = useState(false);
+    const [noShowError, setNoShowError] = useState<string | null>(null);
 
     function applySearch(value: string) {
         setIsSearching(true);
         const query: Record<string, string> = {};
-        if (value) query.search = value;
+        if (value.trim()) query.search = value.trim();
         router.get(index.url({ query }), {}, {
             preserveState: true,
             replace: true,
@@ -70,410 +92,488 @@ export default function CheckInOutIndex({ arrivals, departures, canManage, filte
         applySearch('');
     }
 
-    const checkInRemaining = checkInTarget
-        ? Number(checkInTarget.remaining_balance ?? checkInTarget.total_amount)
-        : 0;
-    const checkInIsPaid = checkInRemaining <= 0;
+    function handleNoShowSubmit() {
+        if (!noShowTarget) return;
+        setIsMarkingNoShow(true);
+        setNoShowError(null);
+        router.patch(
+            noShow.url(noShowTarget.id),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setNoShowTarget(null);
+                    setIsMarkingNoShow(false);
+                },
+                onError: (errs) => {
+                    setNoShowError(
+                        (errs as Record<string, string>).no_show ||
+                            'Failed to mark reservation as no-show.',
+                    );
+                    setIsMarkingNoShow(false);
+                },
+            },
+        );
+    }
 
-    const checkOutRemaining = checkOutTarget
-        ? Number(checkOutTarget.remaining_balance ?? checkOutTarget.total_amount)
-        : 0;
-    const checkOutIsPaid = checkOutRemaining <= 0;
+    const showArrivals = activeTab === 'all' || activeTab === 'arrivals';
+    const showDepartures = activeTab === 'all' || activeTab === 'departures';
 
     return (
         <>
-            <Head title="Check-in / Check-out" />
+            <Head title="Reception Desk · Check-in & Check-out" />
 
-            <div className="mx-auto w-full max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
+            <PageShell width="wide" className="space-y-6">
+                {/* Header */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <Heading
+                        eyebrow="Reception Operations"
+                        title="Check-in / Check-out Desk"
+                        description="Verify arrivals, register guests, settle folios, and complete departures."
+                    />
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.reload({ only: ['arrivals', 'departures'] })}
+                            className="gap-1.5"
+                        >
+                            Refresh Queue
+                        </Button>
+                    </div>
+                </div>
 
-                <Heading
-                    eyebrow="Front Desk"
-                    title="Check-in / Check-out"
-                    description="Today’s arrivals and departures."
+                {/* Search and Tab Selector Bar */}
+                <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                            variant={activeTab === 'all' ? 'default' : 'ghost'}
+                            size="sm"
+                            onClick={() => setActiveTab('all')}
+                            className="text-xs"
+                        >
+                            All Movements ({arrivals.length + departures.length})
+                        </Button>
+                        <Button
+                            variant={activeTab === 'arrivals' ? 'default' : 'ghost'}
+                            size="sm"
+                            onClick={() => setActiveTab('arrivals')}
+                            className="gap-1.5 text-xs"
+                        >
+                            <LogIn className="size-3.5" />
+                            Arrivals ({arrivals.length})
+                        </Button>
+                        <Button
+                            variant={activeTab === 'departures' ? 'default' : 'ghost'}
+                            size="sm"
+                            onClick={() => setActiveTab('departures')}
+                            className="gap-1.5 text-xs"
+                        >
+                            <LogOut className="size-3.5" />
+                            Departures ({departures.length})
+                        </Button>
+                    </div>
+
+                    <form
+                        className="flex items-center gap-2 sm:w-72"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            applySearch(search);
+                        }}
+                    >
+                        <div className="relative flex-1">
+                            <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
+                            <Input
+                                className="pl-9 h-9 text-xs"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search guest or reservation…"
+                                aria-label="Search arrivals and departures"
+                            />
+                        </div>
+                        <Button type="submit" variant="secondary" size="sm" className="h-9 text-xs" disabled={isSearching}>
+                            {isSearching && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
+                            Search
+                        </Button>
+                        {filters.search && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={clearSearch}
+                                className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            >
+                                <X className="size-3.5" />
+                            </Button>
+                        )}
+                    </form>
+                </div>
+
+                {/* ── Arrivals Section ── */}
+                {showArrivals && (
+                    <section aria-labelledby="arrivals-heading" className="space-y-3">
+                        <div className="flex items-baseline justify-between border-b border-border pb-2.5">
+                            <div className="flex items-center gap-2">
+                                <LogIn className="size-4 text-brand-burgundy dark:text-rose-400" />
+                                <h2 id="arrivals-heading" className="font-serif text-lg font-bold tracking-tight text-foreground">
+                                    Today's Arrivals
+                                </h2>
+                                <Badge variant="secondary" className="font-mono text-xs px-2 py-0">
+                                    {arrivals.length}
+                                </Badge>
+                            </div>
+                        </div>
+
+                        <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-2xs">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
+                                        <tr>
+                                            <th className="px-4 py-3">Reservation</th>
+                                            <th className="px-4 py-3">Guest Details</th>
+                                            <th className="px-4 py-3">Assigned Room</th>
+                                            <th className="px-4 py-3">Stay Dates</th>
+                                            <th className="px-4 py-3">Status</th>
+                                            <th className="px-4 py-3">Folio Balance</th>
+                                            {canManage && (
+                                                <th className="px-4 py-3 text-right">Reception Action</th>
+                                            )}
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                        {arrivals.length === 0 ? (
+                                            <EmptyRow
+                                                colSpan={canManage ? 7 : 6}
+                                                message="No arrivals scheduled for today matching the filters."
+                                            />
+                                        ) : (
+                                            arrivals.map((res) => {
+                                                const remaining = Number(res.remaining_balance ?? res.total_amount);
+                                                const isPaid = remaining <= 0;
+                                                const room = res.room;
+                                                const roomStatus = (room?.status ?? 'available') as RoomStatus;
+                                                const isAlreadyCheckedIn = res.status === 'checked_in';
+
+                                                return (
+                                                    <tr key={res.id} className="hover:bg-muted/20 transition-colors">
+                                                        <td className="px-4 py-3 font-mono font-medium">
+                                                            <span className="text-brand-burgundy dark:text-rose-400 font-semibold">
+                                                                {res.reservation_number}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="font-semibold text-foreground">
+                                                                {res.guest ? `${res.guest.first_name} ${res.guest.last_name}` : '—'}
+                                                            </div>
+                                                            <div className="text-muted-foreground text-[11px]">
+                                                                {res.guest?.email || res.guest?.phone || '—'}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-serif font-bold text-foreground">
+                                                                    {room ? `Room ${room.room_number}` : 'Unassigned'}
+                                                                </span>
+                                                                {room && <RoomStatusBadge status={roomStatus} />}
+                                                            </div>
+                                                            {room?.room_type && (
+                                                                <span className="text-muted-foreground text-[11px] capitalize">
+                                                                    {titleize(room.room_type)} · Floor {room.floor}
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-muted-foreground">
+                                                            <div>
+                                                                {formatDate(res.check_in_date)} → {formatDate(res.check_out_date)}
+                                                            </div>
+                                                            <div className="text-[11px]">
+                                                                {res.number_of_nights} night(s)
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <ReservationStatusBadge status={res.status} />
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            {isPaid ? (
+                                                                <span className="inline-flex items-center rounded-md border border-brand-success/25 bg-brand-success/10 px-2 py-0.5 text-[11px] font-medium text-brand-success">
+                                                                    Paid in full
+                                                                </span>
+                                                            ) : (
+                                                                <div>
+                                                                    <div className="font-serif font-bold text-amber-600 dark:text-amber-400 text-sm">
+                                                                        {formatCurrency(remaining)}
+                                                                    </div>
+                                                                    <div className="text-[10px] text-muted-foreground">
+                                                                        due at check-in
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </td>
+                                                        {canManage && (
+                                                            <td className="px-4 py-3 text-right">
+                                                                <div className="flex items-center justify-end gap-1.5">
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                                                        asChild
+                                                                    >
+                                                                        <a
+                                                                            href={registrationCard.url(res.id)}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            title="Print Guest Registration Card"
+                                                                        >
+                                                                            <Printer className="size-3.5" />
+                                                                        </a>
+                                                                    </Button>
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                                                        asChild
+                                                                    >
+                                                                        <a
+                                                                            href={folio.url(res.id)}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            title="View Guest Folio"
+                                                                        >
+                                                                            <FileText className="size-3.5" />
+                                                                        </a>
+                                                                    </Button>
+
+                                                                    {!isAlreadyCheckedIn && (
+                                                                        <Button
+                                                                            size="sm"
+                                                                            className="h-7 px-2.5 text-xs bg-brand-burgundy text-white hover:bg-brand-burgundy-hover gap-1"
+                                                                            onClick={() => setCheckInTarget(res)}
+                                                                        >
+                                                                            <LogIn className="size-3" />
+                                                                            Check In
+                                                                        </Button>
+                                                                    )}
+
+                                                                    {!isAlreadyCheckedIn && (
+                                                                        <Button
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            className="h-7 px-2 text-xs border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
+                                                                            onClick={() => {
+                                                                                setNoShowTarget(res);
+                                                                                setNoShowError(null);
+                                                                            }}
+                                                                            title="Mark as No-Show"
+                                                                        >
+                                                                            <UserX className="size-3" />
+                                                                        </Button>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                        )}
+                                                    </tr>
+                                                );
+                                            })
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* ── Departures Section ── */}
+                {showDepartures && (
+                    <section aria-labelledby="departures-heading" className="space-y-3">
+                        <div className="flex items-baseline justify-between border-b border-border pb-2.5">
+                            <div className="flex items-center gap-2">
+                                <LogOut className="size-4 text-amber-600 dark:text-amber-400" />
+                                <h2 id="departures-heading" className="font-serif text-lg font-bold tracking-tight text-foreground">
+                                    Today's Departures
+                                </h2>
+                                <Badge variant="secondary" className="font-mono text-xs px-2 py-0">
+                                    {departures.length}
+                                </Badge>
+                            </div>
+                        </div>
+
+                        <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-2xs">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
+                                        <tr>
+                                            <th className="px-4 py-3">Reservation</th>
+                                            <th className="px-4 py-3">Guest Details</th>
+                                            <th className="px-4 py-3">Room</th>
+                                            <th className="px-4 py-3">Stay Dates</th>
+                                            <th className="px-4 py-3">Status</th>
+                                            <th className="px-4 py-3">Folio Balance</th>
+                                            {canManage && (
+                                                <th className="px-4 py-3 text-right">Settlement & Check-Out</th>
+                                            )}
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                        {departures.length === 0 ? (
+                                            <EmptyRow
+                                                colSpan={canManage ? 7 : 6}
+                                                message="No departures scheduled for today matching the filters."
+                                            />
+                                        ) : (
+                                            departures.map((res) => {
+                                                const remaining = Number(res.remaining_balance ?? res.total_amount);
+                                                const isPaid = remaining <= 0;
+                                                const isCheckedOut = res.status === 'checked_out';
+
+                                                return (
+                                                    <tr key={res.id} className="hover:bg-muted/20 transition-colors">
+                                                        <td className="px-4 py-3 font-mono font-medium">
+                                                            <span className="text-brand-burgundy dark:text-rose-400 font-semibold">
+                                                                {res.reservation_number}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="font-semibold text-foreground">
+                                                                {res.guest ? `${res.guest.first_name} ${res.guest.last_name}` : '—'}
+                                                            </div>
+                                                            <div className="text-muted-foreground text-[11px]">
+                                                                {res.guest?.email || res.guest?.phone || '—'}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="font-serif font-bold text-foreground">
+                                                                {res.room ? `Room ${res.room.room_number}` : '—'}
+                                                            </div>
+                                                            {res.room?.room_type && (
+                                                                <span className="text-muted-foreground text-[11px] capitalize">
+                                                                    {titleize(res.room.room_type)}
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-muted-foreground">
+                                                            <div>
+                                                                {formatDate(res.check_in_date)} → {formatDate(res.check_out_date)}
+                                                            </div>
+                                                            <div className="text-[11px]">
+                                                                {res.number_of_nights} night(s)
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <ReservationStatusBadge status={res.status} />
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            {isPaid ? (
+                                                                <span className="inline-flex items-center rounded-md border border-brand-success/25 bg-brand-success/10 px-2 py-0.5 text-[11px] font-medium text-brand-success">
+                                                                    Settled / Paid
+                                                                </span>
+                                                            ) : (
+                                                                <div>
+                                                                    <div className="font-serif font-bold text-amber-600 dark:text-amber-400 text-sm">
+                                                                        {formatCurrency(remaining)}
+                                                                    </div>
+                                                                    <div className="text-[10px] text-muted-foreground">
+                                                                        outstanding due
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </td>
+                                                        {canManage && (
+                                                            <td className="px-4 py-3 text-right">
+                                                                <div className="flex items-center justify-end gap-1.5">
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                                                        asChild
+                                                                    >
+                                                                        <a
+                                                                            href={folio.url(res.id)}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            title="View Guest Folio"
+                                                                        >
+                                                                            <FileText className="size-3.5" />
+                                                                        </a>
+                                                                    </Button>
+
+                                                                    {!isCheckedOut && (
+                                                                        <Button
+                                                                            size="sm"
+                                                                            className="h-7 px-2.5 text-xs bg-amber-600 hover:bg-amber-700 text-white gap-1"
+                                                                            onClick={() => setCheckOutTarget(res)}
+                                                                        >
+                                                                            <LogOut className="size-3" />
+                                                                            Check Out & Settle
+                                                                        </Button>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                        )}
+                                                    </tr>
+                                                );
+                                            })
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* Shared Reception Modals */}
+                <CheckInModal
+                    reservation={checkInTarget}
+                    open={!!checkInTarget}
+                    onClose={() => setCheckInTarget(null)}
+                    onSuccess={() => setCheckInTarget(null)}
                 />
 
-                <form
-                    className="flex items-center gap-3 border-y border-border bg-card p-3"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        applySearch(search);
-                    }}
-                >
-                    <div className="relative flex-1">
-                        <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
-                        <Input
-                            className="pl-9"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search by guest name or reservation number…"
-                            aria-label="Search front desk"
-                        />
-                    </div>
-                    <Button type="submit" variant="outline" size="sm" disabled={isSearching}>
-                        Search
-                    </Button>
-                    {filters.search && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={clearSearch}
-                            className="text-muted-foreground"
-                        >
-                            <X className="size-4" />
-                            Clear
-                        </Button>
-                    )}
-                </form>
+                <CheckOutModal
+                    reservation={checkOutTarget as any}
+                    canOverride={canOverride}
+                    open={!!checkOutTarget}
+                    onClose={() => setCheckOutTarget(null)}
+                    onSuccess={() => setCheckOutTarget(null)}
+                />
 
-                {/* ── Arrivals ── */}
-                <section className="space-y-3">
-                    <div className="flex items-baseline gap-3 border-b border-border pb-3">
-                        <h2 className="font-serif text-xl font-medium text-foreground">Today's Arrivals</h2>
-                        <span className="font-mono text-xs text-brand-burgundy">{arrivals.length}</span>
-                    </div>
+                {/* Mark No-Show Modal */}
+                <Dialog open={!!noShowTarget} onOpenChange={(open) => !open && setNoShowTarget(null)}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="font-serif text-lg">Mark Reservation as No-Show</DialogTitle>
+                            <DialogDescription className="text-xs">
+                                Are you sure you want to mark reservation <strong>{noShowTarget?.reservation_number}</strong> as No-Show? This releases future room occupancy.
+                            </DialogDescription>
+                        </DialogHeader>
 
-                    <div className="overflow-x-auto border-y border-border bg-card">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[620px] text-left text-sm">
-                                <thead className="bg-muted/50 text-muted-foreground border-b text-xs font-medium uppercase tracking-wide">
-                                    <tr>
-                                        <th className="px-4 py-3">Guest</th>
-                                        <th className="px-4 py-3">Reservation</th>
-                                        <th className="px-4 py-3">Room</th>
-                                        <th className="px-4 py-3">Check-in</th>
-                                        <th className="px-4 py-3">Check-out</th>
-                                        <th className="px-4 py-3">Status</th>
-                                        <th className="px-4 py-3">Balance</th>
-                                        {canManage && (
-                                            <th className="px-4 py-3 text-right">Action</th>
-                                        )}
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {arrivals.length === 0 ? (
-                                        <EmptyRow
-                                            colSpan={canManage ? 8 : 7}
-                                            message="No arrivals scheduled for today."
-                                        />
-                                    ) : (
-                                        arrivals.map((res) => {
-                                            const remaining = Number(res.remaining_balance ?? res.total_amount);
-                                            const isPaid = remaining <= 0;
-                                            return (
-                                                <tr key={res.id} className="hover:bg-muted/30 transition-colors">
-                                                    <td className="px-4 py-3">
-                                                        <div className="font-medium">
-                                                            {res.guest?.first_name} {res.guest?.last_name}
-                                                        </div>
-                                                        {res.guest?.email && (
-                                                            <div className="text-muted-foreground text-xs">
-                                                                {res.guest.email}
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 font-mono text-xs font-medium">
-                                                        {res.reservation_number}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <span className="font-medium">
-                                                            Room {res.room?.room_number}
-                                                        </span>
-                                                        {res.room?.room_type && (
-                                                            <span className="text-muted-foreground ml-1 text-xs capitalize">
-                                                                {res.room.room_type}
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm">
-                                                        {formatDate(res.check_in_date)}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm">
-                                                        {formatDate(res.check_out_date)}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <ReservationStatusBadge status={res.status} />
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        {isPaid ? (
-                                                            <span className="inline-flex items-center rounded-full border border-brand-success/25 bg-brand-success/10 px-2 py-0.5 text-xs font-medium text-brand-success">
-                                                                Paid
-                                                            </span>
-                                                        ) : (
-                                                            <div>
-                                                                <div className="font-serif text-base font-medium tabular-nums text-brand-burgundy">
-                                                                    {formatCurrency(remaining)}
-                                                                </div>
-                                                                <div className="text-xs text-muted-foreground">
-                                                                    due
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    {canManage && (
-                                                        <td className="px-4 py-3 text-right">
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                className="border-brand-success/40 text-brand-success hover:bg-brand-success/10"
-                                                                onClick={() => setCheckInTarget(res)}
-                                                            >
-                                                                <LogIn className="size-3.5" />
-                                                                Check In
-                                                            </Button>
-                                                        </td>
-                                                    )}
-                                                </tr>
-                                            );
-                                        })
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                {/* ── Departures ── */}
-                <section className="space-y-3">
-                    <div className="flex items-baseline gap-3 border-b border-border pb-3">
-                        <h2 className="font-serif text-xl font-medium text-foreground">Today's Departures</h2>
-                        <span className="font-mono text-xs text-brand-navy">{departures.length}</span>
-                    </div>
-
-                    <div className="overflow-x-auto border-y border-border bg-card">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[620px] text-left text-sm">
-                                <thead className="bg-muted/50 text-muted-foreground border-b text-xs font-medium uppercase tracking-wide">
-                                    <tr>
-                                        <th className="px-4 py-3">Guest</th>
-                                        <th className="px-4 py-3">Reservation</th>
-                                        <th className="px-4 py-3">Room</th>
-                                        <th className="px-4 py-3">Check-in</th>
-                                        <th className="px-4 py-3">Check-out</th>
-                                        <th className="px-4 py-3">Status</th>
-                                        <th className="px-4 py-3">Balance</th>
-                                        {canManage && (
-                                            <th className="px-4 py-3 text-right">Action</th>
-                                        )}
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {departures.length === 0 ? (
-                                        <EmptyRow
-                                            colSpan={canManage ? 8 : 7}
-                                            message="No departures scheduled for today."
-                                        />
-                                    ) : (
-                                        departures.map((res) => {
-                                            const remaining = Number(res.remaining_balance ?? res.total_amount);
-                                            const isPaid = remaining <= 0;
-                                            return (
-                                                <tr key={res.id} className="hover:bg-muted/30 transition-colors">
-                                                    <td className="px-4 py-3">
-                                                        <div className="font-medium">
-                                                            {res.guest?.first_name} {res.guest?.last_name}
-                                                        </div>
-                                                        {res.guest?.email && (
-                                                            <div className="text-muted-foreground text-xs">
-                                                                {res.guest.email}
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 font-mono text-xs font-medium">
-                                                        {res.reservation_number}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <span className="font-medium">
-                                                            Room {res.room?.room_number}
-                                                        </span>
-                                                        {res.room?.room_type && (
-                                                            <span className="text-muted-foreground ml-1 text-xs capitalize">
-                                                                {res.room.room_type}
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm">
-                                                        {formatDate(res.check_in_date)}
-                                                    </td>
-                                                    <td className="px-4 py-3 text-sm">
-                                                        {formatDate(res.check_out_date)}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <ReservationStatusBadge status={res.status} />
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        {isPaid ? (
-                                                            <span className="inline-flex items-center rounded-full border border-brand-success/25 bg-brand-success/10 px-2 py-0.5 text-xs font-medium text-brand-success">
-                                                                Paid
-                                                            </span>
-                                                        ) : (
-                                                            <div>
-                                                                <div className="font-serif text-base font-medium tabular-nums text-brand-burgundy">
-                                                                    {formatCurrency(remaining)}
-                                                                </div>
-                                                                <div className="text-xs text-muted-foreground">
-                                                                    outstanding
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    {canManage && (
-                                                        <td className="px-4 py-3 text-right">
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                className="border-brand-burgundy/40 text-brand-burgundy hover:bg-brand-burgundy/10"
-                                                                onClick={() => setCheckOutTarget(res)}
-                                                            >
-                                                                <LogOut className="size-3.5" />
-                                                                Check Out
-                                                            </Button>
-                                                        </td>
-                                                    )}
-                                                </tr>
-                                            );
-                                        })
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-            </div>
-
-            {/* ── Check-in dialog ── */}
-            <Dialog
-                open={checkInTarget !== null}
-                onOpenChange={(open) => { if (!open) setCheckInTarget(null); }}
-            >
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Confirm Check-in</DialogTitle>
-                        <DialogDescription>
-                            Check in{' '}
-                            <strong>
-                                {checkInTarget?.guest?.first_name} {checkInTarget?.guest?.last_name}
-                            </strong>{' '}
-                            to <strong>Room {checkInTarget?.room?.room_number}</strong>?
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {checkInTarget && (
-                        <div className="text-muted-foreground grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm">
-                            <div>
-                                <p className="text-xs font-medium uppercase tracking-wide">Check-in</p>
-                                <p className="mt-0.5 font-medium text-foreground">
-                                    {formatDate(checkInTarget.check_in_date)}
-                                </p>
+                        {noShowError && (
+                            <div className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
+                                {noShowError}
                             </div>
-                            <div>
-                                <p className="text-xs font-medium uppercase tracking-wide">Check-out</p>
-                                <p className="mt-0.5 font-medium text-foreground">
-                                    {formatDate(checkInTarget.check_out_date)}
-                                </p>
-                            </div>
-                            <div className="col-span-2">
-                                <p className="text-xs font-medium uppercase tracking-wide">Balance</p>
-                                {checkInIsPaid ? (
-                                    <p className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                                        Paid in full
-                                    </p>
-                                ) : (
-                                    <p className="mt-0.5 font-semibold text-rose-600 dark:text-rose-400">
-                                        {formatCurrency(checkInRemaining)} outstanding
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setCheckInTarget(null)}>
-                            Cancel
-                        </Button>
-                        {checkInTarget && (
-                            <Form
-                                {...checkIn.form(checkInTarget.id)}
-                                onSuccess={() => setCheckInTarget(null)}
-                            >
-                                <Button
-                                    type="submit"
-                                    className="bg-brand-success text-brand-ivory hover:bg-brand-success/85"
-                                >
-                                    Confirm Check-in
-                                </Button>
-                            </Form>
                         )}
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
 
-            {/* ── Check-out dialog ── */}
-            <Dialog
-                open={checkOutTarget !== null}
-                onOpenChange={(open) => { if (!open) setCheckOutTarget(null); }}
-            >
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Confirm Check-out</DialogTitle>
-                        <DialogDescription>
-                            Check out{' '}
-                            <strong>
-                                {checkOutTarget?.guest?.first_name} {checkOutTarget?.guest?.last_name}
-                            </strong>{' '}
-                            from <strong>Room {checkOutTarget?.room?.room_number}</strong>?
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {checkOutTarget && (
-                        <div className="text-muted-foreground grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm">
-                            <div>
-                                <p className="text-xs font-medium uppercase tracking-wide">Check-out date</p>
-                                <p className="mt-0.5 font-medium text-foreground">
-                                    {formatDate(checkOutTarget.check_out_date)}
-                                </p>
-                            </div>
-                            <div>
-                                <p className="text-xs font-medium uppercase tracking-wide">Room</p>
-                                <p className="mt-0.5 font-medium text-foreground">
-                                    Room {checkOutTarget.room?.room_number}
-                                </p>
-                            </div>
-                            <div className="col-span-2">
-                                <p className="text-xs font-medium uppercase tracking-wide">Balance</p>
-                                {checkOutIsPaid ? (
-                                    <p className="mt-0.5 font-semibold text-brand-success">
-                                        Paid in full
-                                    </p>
-                                ) : (
-                                    <p className="mt-0.5 font-semibold text-brand-burgundy">
-                                        {formatCurrency(checkOutRemaining)} outstanding
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setCheckOutTarget(null)}>
-                            Cancel
-                        </Button>
-                        {checkOutTarget && (
-                            <Form
-                                {...checkOut.form(checkOutTarget.id)}
-                                onSuccess={() => setCheckOutTarget(null)}
+                        <DialogFooter className="mt-4 gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setNoShowTarget(null)}
+                                disabled={isMarkingNoShow}
                             >
-                                <Button
-                                    type="submit"
-                                    className="bg-brand-burgundy text-brand-ivory hover:bg-brand-burgundy-hover"
-                                >
-                                    Confirm Check-out
-                                </Button>
-                            </Form>
-                        )}
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                                Cancel
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={handleNoShowSubmit}
+                                disabled={isMarkingNoShow}
+                                className="bg-destructive hover:bg-destructive/90 text-white gap-1"
+                            >
+                                {isMarkingNoShow && <Loader2 className="size-3.5 animate-spin" />}
+                                Confirm No-Show
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            </PageShell>
         </>
     );
 }

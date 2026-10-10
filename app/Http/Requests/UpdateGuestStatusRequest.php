@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\UserRole;
+use App\Models\Guest;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -13,7 +13,11 @@ class UpdateGuestStatusRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->role === UserRole::SuperAdmin;
+        $guest = $this->route('guest');
+
+        return $guest instanceof Guest
+            ? ($this->user()?->can('updateStatus', $guest) ?? false)
+            : ($this->user()?->isSuperAdmin() || ($this->user()?->can('staff.disable') ?? false));
     }
 
     /**

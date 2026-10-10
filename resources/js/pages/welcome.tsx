@@ -3,7 +3,6 @@ import {
     ArrowRight,
     Calendar,
     Check,
-    Coffee,
     Compass,
     Eye,
     Mail,
@@ -12,18 +11,23 @@ import {
     Phone,
     Shield,
     Sparkles,
-    Star,
     Tv,
     Users,
     Utensils,
     Waves,
-    Wifi,
-    Wind,
     X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { create as bookingCreate } from '@/actions/App/Http/Controllers/CustomerBookingController';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { dashboard, login, register } from '@/routes';
 import type { Room } from '@/types';
 
@@ -109,9 +113,9 @@ export default function Welcome({ rooms = [] }: Props) {
         <>
             <Head title="Grandview Hotel & Suites — Luxury Accommodations" />
 
-            <div className="min-h-screen bg-[#F8F5EF] text-[#20242B] antialiased selection:bg-[#7D1838] selection:text-white">
+            <div className="min-h-screen bg-[#F8F5EF] text-[#20242B] antialiased selection:bg-[#7D1838] selection:text-white dark:bg-[#080E18] dark:text-[#E9E2D7] transition-colors duration-200">
                 {/* ── Top Navigation Bar ── */}
-                <header className="sticky top-0 z-50 border-b border-[#E9E2D7] bg-[#F8F5EF]/90 backdrop-blur-md transition-all">
+                <header className="sticky top-0 z-50 border-b border-[#E9E2D7] bg-[#F8F5EF]/90 backdrop-blur-md transition-all dark:border-[#1E2E44] dark:bg-[#080E18]/90">
                     <div className="mx-auto flex h-20 w-full max-w-7xl items-center justify-between px-6 lg:px-12">
                         {/* Logo / Brand Wordmark */}
                         <Link
@@ -124,7 +128,7 @@ export default function Welcome({ rooms = [] }: Props) {
                                 <span className="font-serif text-lg font-bold text-[#F8F5EF]">G</span>
                             </div>
                             <div className="flex flex-col">
-                                <span className="font-serif text-lg font-semibold tracking-[0.18em] text-[#0F1C2E]">
+                                <span className="font-serif text-lg font-semibold tracking-[0.18em] text-[#0F1C2E] dark:text-[#F8F5EF]">
                                     GRANDVIEW
                                 </span>
                                 <span className="text-[9px] font-semibold tracking-[0.28em] text-[#C8A96B] uppercase">
@@ -135,33 +139,34 @@ export default function Welcome({ rooms = [] }: Props) {
 
                         {/* Center Desktop Navigation */}
                         <nav
-                            className="hidden items-center gap-8 text-sm font-medium tracking-wide text-[#20242B]/80 md:flex"
+                            className="hidden items-center gap-8 text-sm font-medium tracking-wide text-[#20242B]/80 dark:text-[#E9E2D7]/80 md:flex"
                             aria-label="Main Navigation"
                         >
-                            <Link href="/" className="text-[#7D1838] transition-colors">
+                            <Link href="/" className="text-[#7D1838] dark:text-[#C8A96B] transition-colors">
                                 Home
                             </Link>
-                            <a href="#rooms" className="transition-colors hover:text-[#7D1838]">
+                            <a href="#rooms" className="transition-colors hover:text-[#7D1838] dark:hover:text-[#C8A96B]">
                                 Rooms &amp; Suites
                             </a>
-                            <a href="#experiences" className="transition-colors hover:text-[#7D1838]">
+                            <a href="#experiences" className="transition-colors hover:text-[#7D1838] dark:hover:text-[#C8A96B]">
                                 Experiences
                             </a>
-                            <a href="#amenities" className="transition-colors hover:text-[#7D1838]">
+                            <a href="#amenities" className="transition-colors hover:text-[#7D1838] dark:hover:text-[#C8A96B]">
                                 Amenities
                             </a>
-                            <a href="#contact" className="transition-colors hover:text-[#7D1838]">
+                            <a href="#contact" className="transition-colors hover:text-[#7D1838] dark:hover:text-[#C8A96B]">
                                 Contact
                             </a>
                         </nav>
 
                         {/* Right Auth & CTA */}
                         <div className="hidden items-center gap-4 md:flex">
+                            <ThemeToggle />
                             {auth.user ? (
                                 <Button
                                     asChild
                                     size="sm"
-                                    className="rounded-full bg-[#0F1C2E] px-5 text-white hover:bg-[#16273D] shadow-xs cursor-pointer"
+                                    className="rounded-full bg-[#0F1C2E] px-5 text-white hover:bg-[#16273D] dark:bg-[#16273D] dark:hover:bg-[#1E3452] shadow-xs cursor-pointer"
                                 >
                                     <Link href={dashboard()}>Dashboard</Link>
                                 </Button>
@@ -169,7 +174,7 @@ export default function Welcome({ rooms = [] }: Props) {
                                 <>
                                     <Link
                                         href={login()}
-                                        className="text-sm font-medium text-[#20242B]/80 transition-colors hover:text-[#7D1838]"
+                                        className="text-sm font-medium text-[#20242B]/80 dark:text-[#E9E2D7]/80 transition-colors hover:text-[#7D1838] dark:hover:text-[#C8A96B]"
                                     >
                                         Log in
                                     </Link>
@@ -185,62 +190,65 @@ export default function Welcome({ rooms = [] }: Props) {
                         </div>
 
                         {/* Mobile Menu Trigger */}
-                        <button
-                            type="button"
-                            className="flex size-10 items-center justify-center rounded-xl border border-[#E9E2D7] bg-white text-[#0F1C2E] md:hidden shadow-xs cursor-pointer"
-                            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
-                            aria-expanded={menuOpen}
-                            onClick={() => setMenuOpen((open) => !open)}
-                        >
-                            {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-                        </button>
+                        <div className="flex items-center gap-2 md:hidden">
+                            <ThemeToggle />
+                            <button
+                                type="button"
+                                className="flex size-10 items-center justify-center rounded-xl border border-[#E9E2D7] bg-white dark:border-[#1E2E44] dark:bg-[#0F1C2E] text-[#0F1C2E] dark:text-[#F8F5EF] shadow-xs cursor-pointer"
+                                aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+                                aria-expanded={menuOpen}
+                                onClick={() => setMenuOpen((open) => !open)}
+                            >
+                                {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+                            </button>
+                        </div>
                     </div>
 
                     {/* Mobile Dropdown Menu */}
                     {menuOpen && (
-                        <div className="border-t border-[#E9E2D7] bg-[#F8F5EF] px-6 py-6 md:hidden">
+                        <div className="border-t border-[#E9E2D7] bg-[#F8F5EF] dark:border-[#1E2E44] dark:bg-[#080E18] px-6 py-6 md:hidden">
                             <nav className="flex flex-col gap-4 text-base font-medium">
                                 <Link
                                     href="/"
-                                    className="text-[#7D1838]"
+                                    className="text-[#7D1838] dark:text-[#C8A96B]"
                                     onClick={closeMenu}
                                 >
                                     Home
                                 </Link>
                                 <a
                                     href="#rooms"
-                                    className="text-[#20242B]/80 hover:text-[#7D1838]"
+                                    className="text-[#20242B]/80 dark:text-[#E9E2D7]/80 hover:text-[#7D1838] dark:hover:text-[#C8A96B]"
                                     onClick={closeMenu}
                                 >
                                     Rooms &amp; Suites
                                 </a>
                                 <a
                                     href="#experiences"
-                                    className="text-[#20242B]/80 hover:text-[#7D1838]"
+                                    className="text-[#20242B]/80 dark:text-[#E9E2D7]/80 hover:text-[#7D1838] dark:hover:text-[#C8A96B]"
                                     onClick={closeMenu}
                                 >
                                     Experiences
                                 </a>
                                 <a
                                     href="#amenities"
-                                    className="text-[#20242B]/80 hover:text-[#7D1838]"
+                                    className="text-[#20242B]/80 dark:text-[#E9E2D7]/80 hover:text-[#7D1838] dark:hover:text-[#C8A96B]"
                                     onClick={closeMenu}
                                 >
                                     Amenities
                                 </a>
                                 <a
                                     href="#contact"
-                                    className="text-[#20242B]/80 hover:text-[#7D1838]"
+                                    className="text-[#20242B]/80 dark:text-[#E9E2D7]/80 hover:text-[#7D1838] dark:hover:text-[#C8A96B]"
                                     onClick={closeMenu}
                                 >
                                     Contact
                                 </a>
 
-                                <div className="mt-4 flex flex-col gap-3 border-t border-[#E9E2D7] pt-5">
+                                <div className="mt-4 flex flex-col gap-3 border-t border-[#E9E2D7] dark:border-[#1E2E44] pt-5">
                                     {auth.user ? (
                                         <Button
                                             asChild
-                                            className="w-full rounded-full bg-[#0F1C2E] text-white cursor-pointer"
+                                            className="w-full rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-white cursor-pointer"
                                         >
                                             <Link href={dashboard()}>Dashboard</Link>
                                         </Button>
@@ -249,7 +257,7 @@ export default function Welcome({ rooms = [] }: Props) {
                                             <Button
                                                 asChild
                                                 variant="outline"
-                                                className="w-full rounded-full border-[#E9E2D7] text-[#0F1C2E] cursor-pointer"
+                                                className="w-full rounded-full border-[#E9E2D7] dark:border-[#1E2E44] text-[#0F1C2E] dark:text-[#F8F5EF] cursor-pointer"
                                             >
                                                 <Link href={login()}>Log in</Link>
                                             </Button>
@@ -308,17 +316,17 @@ export default function Welcome({ rooms = [] }: Props) {
                         >
                             <form
                                 onSubmit={handleCheckAvailability}
-                                className="flex flex-col gap-3 rounded-3xl sm:rounded-full border border-[#E9E2D7] bg-white/95 p-3.5 sm:p-3 shadow-[0_12px_40px_rgba(15,28,46,0.12)] backdrop-blur-md sm:flex-row sm:items-center sm:gap-2"
+                                className="flex flex-col gap-3 rounded-3xl sm:rounded-full border border-[#E9E2D7] dark:border-[#1E2E44] bg-white/95 dark:bg-[#0F1C2E]/95 p-3.5 sm:p-3 shadow-[0_12px_40px_rgba(15,28,46,0.12)] backdrop-blur-md sm:flex-row sm:items-center sm:gap-2 transition-colors"
                             >
                                 {/* Check-In Date */}
-                                <div className="flex flex-1 items-center gap-3 px-4 py-2 sm:border-r sm:border-[#E9E2D7]">
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F8F5EF] text-[#7D1838]">
+                                <div className="flex flex-1 items-center gap-3 px-4 py-2 sm:border-r sm:border-[#E9E2D7] dark:sm:border-[#1E2E44]">
+                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F8F5EF] dark:bg-[#16273D] text-[#7D1838] dark:text-[#C8A96B]">
                                         <Calendar className="size-4" />
                                     </div>
                                     <div className="flex-1">
                                         <label
                                             htmlFor="hero-check-in"
-                                            className="block text-[10px] font-semibold tracking-[0.18em] text-[#606873] uppercase"
+                                            className="block text-[10px] font-semibold tracking-[0.18em] text-[#606873] dark:text-[#9BA3AF] uppercase"
                                         >
                                             Check-In
                                         </label>
@@ -328,21 +336,21 @@ export default function Welcome({ rooms = [] }: Props) {
                                             value={checkInDate}
                                             min={today.toISOString().split('T')[0]}
                                             onChange={(e) => setCheckInDate(e.target.value)}
-                                            className="w-full border-none bg-transparent p-0 text-sm font-medium text-[#20242B] outline-none cursor-pointer"
+                                            className="w-full border-none bg-transparent p-0 text-sm font-medium text-[#20242B] dark:text-[#F8F5EF] outline-none cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
                                             required
                                         />
                                     </div>
                                 </div>
 
                                 {/* Check-Out Date */}
-                                <div className="flex flex-1 items-center gap-3 px-4 py-2 sm:border-r sm:border-[#E9E2D7]">
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F8F5EF] text-[#7D1838]">
+                                <div className="flex flex-1 items-center gap-3 px-4 py-2 sm:border-r sm:border-[#E9E2D7] dark:sm:border-[#1E2E44]">
+                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F8F5EF] dark:bg-[#16273D] text-[#7D1838] dark:text-[#C8A96B]">
                                         <Calendar className="size-4" />
                                     </div>
                                     <div className="flex-1">
                                         <label
                                             htmlFor="hero-check-out"
-                                            className="block text-[10px] font-semibold tracking-[0.18em] text-[#606873] uppercase"
+                                            className="block text-[10px] font-semibold tracking-[0.18em] text-[#606873] dark:text-[#9BA3AF] uppercase"
                                         >
                                             Check-Out
                                         </label>
@@ -352,35 +360,38 @@ export default function Welcome({ rooms = [] }: Props) {
                                             value={checkOutDate}
                                             min={checkInDate}
                                             onChange={(e) => setCheckOutDate(e.target.value)}
-                                            className="w-full border-none bg-transparent p-0 text-sm font-medium text-[#20242B] outline-none cursor-pointer"
+                                            className="w-full border-none bg-transparent p-0 text-sm font-medium text-[#20242B] dark:text-[#F8F5EF] outline-none cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
                                             required
                                         />
                                     </div>
                                 </div>
 
                                 {/* Guests */}
-                                <div className="flex flex-1 items-center gap-3 px-4 py-2 sm:border-r sm:border-[#E9E2D7]">
-                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F8F5EF] text-[#7D1838]">
+                                <div className="flex flex-1 items-center gap-3 px-4 py-2 sm:border-r sm:border-[#E9E2D7] dark:sm:border-[#1E2E44]">
+                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F8F5EF] dark:bg-[#16273D] text-[#7D1838] dark:text-[#C8A96B]">
                                         <Users className="size-4" />
                                     </div>
-                                    <div className="flex-1">
+                                    <div className="flex-1 min-w-0">
                                         <label
                                             htmlFor="hero-guests"
-                                            className="block text-[10px] font-semibold tracking-[0.18em] text-[#606873] uppercase"
+                                            className="block text-[10px] font-semibold tracking-[0.18em] text-[#606873] dark:text-[#9BA3AF] uppercase"
                                         >
                                             Guests
                                         </label>
-                                        <select
-                                            id="hero-guests"
-                                            value={adults}
-                                            onChange={(e) => setAdults(e.target.value)}
-                                            className="w-full border-none bg-transparent p-0 text-sm font-medium text-[#20242B] outline-none cursor-pointer"
-                                        >
-                                            <option value="1">1 Guest</option>
-                                            <option value="2">2 Guests</option>
-                                            <option value="3">3 Guests</option>
-                                            <option value="4">4+ Guests</option>
-                                        </select>
+                                        <Select value={adults} onValueChange={setAdults}>
+                                            <SelectTrigger
+                                                id="hero-guests"
+                                                className="h-auto w-full border-none bg-transparent p-0 text-sm font-medium text-[#20242B] dark:text-[#F8F5EF] shadow-none focus-visible:ring-0 focus:ring-0 cursor-pointer [&>svg]:text-[#606873] dark:[&>svg]:text-[#9BA3AF]"
+                                            >
+                                                <SelectValue placeholder="Guests" />
+                                            </SelectTrigger>
+                                            <SelectContent className="bg-white dark:bg-[#0F1C2E] border border-[#E9E2D7] dark:border-[#1E2E44] text-[#20242B] dark:text-[#F8F5EF] shadow-xl rounded-xl z-50">
+                                                <SelectItem value="1" className="cursor-pointer focus:bg-[#F8F5EF] dark:focus:bg-[#16273D] focus:text-[#7D1838] dark:focus:text-[#C8A96B]">1 Guest</SelectItem>
+                                                <SelectItem value="2" className="cursor-pointer focus:bg-[#F8F5EF] dark:focus:bg-[#16273D] focus:text-[#7D1838] dark:focus:text-[#C8A96B]">2 Guests</SelectItem>
+                                                <SelectItem value="3" className="cursor-pointer focus:bg-[#F8F5EF] dark:focus:bg-[#16273D] focus:text-[#7D1838] dark:focus:text-[#C8A96B]">3 Guests</SelectItem>
+                                                <SelectItem value="4" className="cursor-pointer focus:bg-[#F8F5EF] dark:focus:bg-[#16273D] focus:text-[#7D1838] dark:focus:text-[#C8A96B]">4+ Guests</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
                                 </div>
 
@@ -388,7 +399,7 @@ export default function Welcome({ rooms = [] }: Props) {
                                 <div className="sm:pr-1">
                                     <button
                                         type="submit"
-                                        className="w-full sm:w-auto inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0F1C2E] px-8 text-sm font-semibold tracking-wide text-white transition-all duration-200 hover:bg-[#7D1838] active:scale-[0.98] shadow-sm cursor-pointer"
+                                        className="w-full sm:w-auto inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0F1C2E] dark:bg-[#7D1838] px-8 text-sm font-semibold tracking-wide text-white transition-all duration-200 hover:bg-[#7D1838] dark:hover:bg-[#962247] active:scale-[0.98] shadow-sm cursor-pointer"
                                     >
                                         Check Availability
                                         <ArrowRight className="size-4" />
@@ -399,44 +410,44 @@ export default function Welcome({ rooms = [] }: Props) {
 
                         {/* ── Highlights / Amenity Capsule Strip (From Reference) ── */}
                         <div className="mt-8 mx-auto w-full max-w-5xl">
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-2xl sm:rounded-full border border-[#E9E2D7] bg-white/80 p-3 sm:p-4 shadow-[0_4px_24px_rgba(15,28,46,0.03)] backdrop-blur-sm">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 rounded-2xl sm:rounded-full border border-[#E9E2D7] dark:border-[#1E2E44] bg-white/80 dark:bg-[#0F1C2E]/80 p-3 sm:p-4 shadow-[0_4px_24px_rgba(15,28,46,0.03)] backdrop-blur-sm transition-colors">
                                 <div className="flex items-center gap-3 px-3 py-1.5">
-                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] text-[#C8A96B]">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-[#C8A96B]">
                                         <Waves className="size-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="truncate text-xs font-semibold text-[#0F1C2E]">Harbor Panorama</p>
-                                        <p className="truncate text-[11px] text-[#606873]">Skyline Terraces</p>
+                                        <p className="truncate text-xs font-semibold text-[#0F1C2E] dark:text-[#F8F5EF]">Harbor Panorama</p>
+                                        <p className="truncate text-[11px] text-[#606873] dark:text-[#9BA3AF]">Skyline Terraces</p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-3 px-3 py-1.5">
-                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] text-[#C8A96B]">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-[#C8A96B]">
                                         <Compass className="size-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="truncate text-xs font-semibold text-[#0F1C2E]">Signature Suites</p>
-                                        <p className="truncate text-[11px] text-[#606873]">Italian Linens</p>
+                                        <p className="truncate text-xs font-semibold text-[#0F1C2E] dark:text-[#F8F5EF]">Signature Suites</p>
+                                        <p className="truncate text-[11px] text-[#606873] dark:text-[#9BA3AF]">Italian Linens</p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-3 px-3 py-1.5">
-                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] text-[#C8A96B]">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-[#C8A96B]">
                                         <Utensils className="size-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="truncate text-xs font-semibold text-[#0F1C2E]">The Grand Bistro</p>
-                                        <p className="truncate text-[11px] text-[#606873]">Artisanal Menus</p>
+                                        <p className="truncate text-xs font-semibold text-[#0F1C2E] dark:text-[#F8F5EF]">The Grand Bistro</p>
+                                        <p className="truncate text-[11px] text-[#606873] dark:text-[#9BA3AF]">Artisanal Menus</p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-3 px-3 py-1.5">
-                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] text-[#C8A96B]">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-[#C8A96B]">
                                         <Sparkles className="size-4" />
                                     </div>
                                     <div className="min-w-0">
-                                        <p className="truncate text-xs font-semibold text-[#0F1C2E]">Rest &amp; Spa</p>
-                                        <p className="truncate text-[11px] text-[#606873]">Holistic Oasis</p>
+                                        <p className="truncate text-xs font-semibold text-[#0F1C2E] dark:text-[#F8F5EF]">Rest &amp; Spa</p>
+                                        <p className="truncate text-[11px] text-[#606873] dark:text-[#9BA3AF]">Holistic Oasis</p>
                                     </div>
                                 </div>
                             </div>
@@ -450,10 +461,10 @@ export default function Welcome({ rooms = [] }: Props) {
                             <p className="text-[11px] font-semibold tracking-[0.24em] text-[#C8A96B] uppercase">
                                 Curated Accommodations
                             </p>
-                            <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] sm:text-4xl lg:text-5xl">
+                            <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] dark:text-[#F8F5EF] sm:text-4xl lg:text-5xl">
                                 Browse the Suites
                             </h2>
-                            <p className="mx-auto max-w-xl text-sm leading-relaxed text-[#606873]">
+                            <p className="mx-auto max-w-xl text-sm leading-relaxed text-[#606873] dark:text-[#9BA3AF]">
                                 Every room is an architectural sanctuary crafted with organic materials, bespoke oak furnishings, and calm natural light.
                             </p>
 
@@ -461,11 +472,11 @@ export default function Welcome({ rooms = [] }: Props) {
                             <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
                                 {[
                                     { label: 'All Accommodations', value: '' },
-                                    { label: 'Standard', value: 'standard' },
+                                    { label: 'Single', value: 'single' },
+                                    { label: 'Twin', value: 'twin' },
+                                    { label: 'Double', value: 'double' },
                                     { label: 'Deluxe', value: 'deluxe' },
                                     { label: 'Suite', value: 'suite' },
-                                    { label: 'Executive', value: 'executive' },
-                                    { label: 'Presidential', value: 'presidential' },
                                 ].map((tab) => (
                                     <button
                                         key={tab.value}
@@ -473,8 +484,8 @@ export default function Welcome({ rooms = [] }: Props) {
                                         onClick={() => setRoomTypeFilter(tab.value)}
                                         className={`rounded-full px-5 py-2 text-xs font-semibold tracking-wide transition-all duration-200 cursor-pointer ${
                                             roomTypeFilter === tab.value
-                                                ? 'bg-[#0F1C2E] text-[#F8F5EF] shadow-xs'
-                                                : 'border border-[#E9E2D7] bg-white text-[#20242B]/75 hover:border-[#C8A96B] hover:text-[#0F1C2E]'
+                                                ? 'bg-[#0F1C2E] dark:bg-[#7D1838] text-[#F8F5EF] shadow-xs'
+                                                : 'border border-[#E9E2D7] dark:border-[#1E2E44] bg-white dark:bg-[#0F1C2E] text-[#20242B]/75 dark:text-[#E9E2D7]/75 hover:border-[#C8A96B] hover:text-[#0F1C2E] dark:hover:text-white'
                                         }`}
                                     >
                                         {tab.label}
@@ -483,25 +494,27 @@ export default function Welcome({ rooms = [] }: Props) {
                             </div>
                         </div>
 
-                        {/* Room Cards Grid (Reference Layout: Rounded Cards with Stars & Details) */}
+                        {/* Room Cards Grid (Authoritative Database Rooms) */}
                         {displayedRooms.length === 0 ? (
-                            <div className="rounded-3xl border border-[#E9E2D7] bg-white p-12 text-center shadow-xs">
-                                <p className="font-serif text-2xl text-[#0F1C2E]">No rooms found</p>
-                                <p className="mt-2 text-sm text-[#606873]">
+                            <div className="rounded-3xl border border-[#E9E2D7] dark:border-[#1E2E44] bg-white dark:bg-[#0F1C2E] p-12 text-center shadow-xs">
+                                <p className="font-serif text-2xl text-[#0F1C2E] dark:text-[#F8F5EF]">No rooms found</p>
+                                <p className="mt-2 text-sm text-[#606873] dark:text-[#9BA3AF]">
                                     Please adjust your filter or contact our concierge for customized arrangements.
                                 </p>
                             </div>
                         ) : (
                             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
                                 {displayedRooms.map((room, index) => {
-                                    const roomImg = room.image_url || fallbackRoomImages[index % fallbackRoomImages.length];
+                                    const roomImg =
+                                        room.image_url ||
+                                        (room.image_path ? `/storage/${room.image_path}` : fallbackRoomImages[index % fallbackRoomImages.length]);
                                     return (
                                         <article
                                             key={room.id}
-                                            className="group flex flex-col overflow-hidden rounded-[24px] border border-[#E9E2D7] bg-white shadow-[0_4px_24px_rgba(15,28,46,0.03)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(15,28,46,0.08)]"
+                                            className="group flex flex-col overflow-hidden rounded-[24px] border border-[#E9E2D7] dark:border-[#1E2E44] bg-white dark:bg-[#0F1C2E] shadow-[0_4px_24px_rgba(15,28,46,0.03)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(15,28,46,0.08)]"
                                         >
                                             {/* Image with Aspect Ratio and Zoom */}
-                                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#E9E2D7]">
+                                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#E9E2D7] dark:bg-[#16273D]">
                                                 <img
                                                     src={roomImg}
                                                     alt={`Room ${room.room_number}`}
@@ -512,23 +525,15 @@ export default function Welcome({ rooms = [] }: Props) {
 
                                                 {/* Top Badges */}
                                                 <div className="absolute top-4 left-4 flex items-center gap-2">
-                                                    <span className="rounded-full bg-black/50 px-3 py-1 text-[10px] font-semibold tracking-wider text-white backdrop-blur-md uppercase">
+                                                    <span className="rounded-full bg-black/60 px-3 py-1 text-[10px] font-semibold tracking-wider text-white backdrop-blur-md uppercase">
                                                         Floor {room.floor}
                                                     </span>
                                                 </div>
 
                                                 <div className="absolute top-4 right-4">
-                                                    <span className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#0F1C2E] shadow-xs backdrop-blur-md">
+                                                    <span className="rounded-full bg-white/95 dark:bg-[#0F1C2E]/95 px-3 py-1 text-[11px] font-semibold text-[#0F1C2E] dark:text-[#F8F5EF] shadow-xs backdrop-blur-md">
                                                         Room {room.room_number}
                                                     </span>
-                                                </div>
-
-                                                {/* Bottom Star Rating */}
-                                                <div className="absolute bottom-3 left-4 flex items-center gap-1 text-[#C8A96B]">
-                                                    {[...Array(5)].map((_, i) => (
-                                                        <Star key={i} className="size-3.5 fill-[#C8A96B]" />
-                                                    ))}
-                                                    <span className="ml-1 text-[11px] font-semibold text-white">5.0</span>
                                                 </div>
                                             </div>
 
@@ -537,51 +542,40 @@ export default function Welcome({ rooms = [] }: Props) {
                                                 <div>
                                                     <div className="flex items-start justify-between gap-3">
                                                         <div>
-                                                            <h3 className="font-serif text-xl font-medium text-[#0F1C2E] group-hover:text-[#7D1838] transition-colors">
-                                                                {titleize(room.room_type)} Suite
+                                                            <h3 className="font-serif text-xl font-medium text-[#0F1C2E] dark:text-[#F8F5EF] group-hover:text-[#7D1838] dark:group-hover:text-[#C8A96B] transition-colors">
+                                                                {room.room_type.toLowerCase() === 'suite'
+                                                                    ? `${titleize(room.room_type)} Suite`
+                                                                    : `${titleize(room.room_type)} Room`}
                                                             </h3>
-                                                            <p className="mt-1 text-xs text-[#606873]">
-                                                                Up to {room.capacity} {room.capacity === 1 ? 'Guest' : 'Guests'} · Premium King Bed
+                                                            <p className="mt-1 text-xs text-[#606873] dark:text-[#9BA3AF]">
+                                                                Up to {room.capacity} {room.capacity === 1 ? 'Guest' : 'Guests'} · Floor {room.floor}
                                                             </p>
                                                         </div>
                                                     </div>
 
                                                     {room.description && (
-                                                        <p className="mt-3 text-xs leading-relaxed text-[#606873] line-clamp-2">
+                                                        <p className="mt-3 text-xs leading-relaxed text-[#606873] dark:text-[#9BA3AF] line-clamp-2">
                                                             {room.description}
                                                         </p>
                                                     )}
-
-                                                    {/* Amenities Strip */}
-                                                    <div className="mt-4 flex items-center gap-4 border-t border-[#E9E2D7]/80 pt-4 text-xs text-[#606873]">
-                                                        <span className="inline-flex items-center gap-1">
-                                                            <Wifi className="size-3.5 text-[#C8A96B]" /> Fast Wifi
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-1">
-                                                            <Wind className="size-3.5 text-[#C8A96B]" /> Climate
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-1">
-                                                            <Coffee className="size-3.5 text-[#C8A96B]" /> Espresso
-                                                        </span>
-                                                    </div>
                                                 </div>
 
                                                 {/* Pricing & Booking Action */}
-                                                <div className="mt-6 flex items-center justify-between border-t border-[#E9E2D7]/80 pt-4">
+                                                <div className="mt-6 flex items-center justify-between border-t border-[#E9E2D7]/80 dark:border-[#1E2E44] pt-4">
                                                     <div>
-                                                        <span className="text-[10px] font-semibold tracking-wider text-[#606873] uppercase">
+                                                        <span className="text-[10px] font-semibold tracking-wider text-[#606873] dark:text-[#9BA3AF] uppercase">
                                                             From
                                                         </span>
-                                                        <p className="font-serif text-xl font-semibold text-[#0F1C2E]">
+                                                        <p className="font-serif text-xl font-semibold text-[#0F1C2E] dark:text-[#F8F5EF]">
                                                             {formatCurrency(room.price_per_night)}
-                                                            <span className="text-xs font-normal text-[#606873]"> / night</span>
+                                                            <span className="text-xs font-normal text-[#606873] dark:text-[#9BA3AF]"> / night</span>
                                                         </p>
                                                     </div>
 
                                                     <Button
                                                         asChild
                                                         size="sm"
-                                                        className="rounded-full bg-[#0F1C2E] px-5 font-medium text-white hover:bg-[#7D1838] transition-colors shadow-xs cursor-pointer"
+                                                        className="rounded-full bg-[#0F1C2E] dark:bg-[#7D1838] px-5 font-medium text-white hover:bg-[#7D1838] dark:hover:bg-[#962247] transition-colors shadow-xs cursor-pointer"
                                                     >
                                                         <Link
                                                             href={bookingCreate.url({
@@ -606,16 +600,16 @@ export default function Welcome({ rooms = [] }: Props) {
                     </section>
 
                     {/* ── Section: The Grandview Experience ── */}
-                    <section id="experiences" className="border-t border-[#E9E2D7] bg-[#EFEAE1]/50 py-20 lg:py-28">
+                    <section id="experiences" className="border-t border-[#E9E2D7] dark:border-[#1E2E44] bg-[#EFEAE1]/50 dark:bg-[#0B1523]/80 py-20 lg:py-28">
                         <div className="mx-auto w-full max-w-7xl px-6 lg:px-10">
                             <div className="text-center space-y-3 mb-16">
-                                <p className="text-[11px] font-semibold tracking-[0.24em] text-[#7D1838] uppercase">
+                                <p className="text-[11px] font-semibold tracking-[0.24em] text-[#7D1838] dark:text-[#E25C80] uppercase">
                                     Bespoke Hospitality
                                 </p>
-                                <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] sm:text-4xl lg:text-5xl">
+                                <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] dark:text-[#F8F5EF] sm:text-4xl lg:text-5xl">
                                     The Grandview Experience
                                 </h2>
-                                <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[#606873]">
+                                <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[#606873] dark:text-[#9BA3AF]">
                                     Curated touches that transform a night away into an unforgettable memory of quiet indulgence.
                                 </p>
                             </div>
@@ -624,9 +618,9 @@ export default function Welcome({ rooms = [] }: Props) {
                                 {experienceImages.map((item, idx) => (
                                     <div
                                         key={idx}
-                                        className="group overflow-hidden rounded-[24px] border border-[#E9E2D7] bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                                        className="group overflow-hidden rounded-[24px] border border-[#E9E2D7] dark:border-[#1E2E44] bg-white dark:bg-[#0F1C2E] shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
                                     >
-                                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E9E2D7]">
+                                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E9E2D7] dark:bg-[#16273D]">
                                             <img
                                                 src={item.image}
                                                 alt={item.title}
@@ -640,10 +634,10 @@ export default function Welcome({ rooms = [] }: Props) {
                                             </div>
                                         </div>
                                         <div className="p-6">
-                                            <h3 className="font-serif text-xl font-medium text-[#0F1C2E]">
+                                            <h3 className="font-serif text-xl font-medium text-[#0F1C2E] dark:text-[#F8F5EF]">
                                                 {item.title}
                                             </h3>
-                                            <p className="mt-2 text-xs leading-relaxed text-[#606873]">
+                                            <p className="mt-2 text-xs leading-relaxed text-[#606873] dark:text-[#9BA3AF]">
                                                 {item.description}
                                             </p>
                                         </div>
@@ -660,10 +654,10 @@ export default function Welcome({ rooms = [] }: Props) {
                                 <p className="text-[11px] font-semibold tracking-[0.24em] text-[#C8A96B] uppercase">
                                     Hotel Amenities
                                 </p>
-                                <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] sm:text-4xl">
+                                <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] dark:text-[#F8F5EF] sm:text-4xl">
                                     Every comfort, meticulously considered.
                                 </h2>
-                                <p className="text-sm leading-relaxed text-[#606873]">
+                                <p className="text-sm leading-relaxed text-[#606873] dark:text-[#9BA3AF]">
                                     From high-speed fiber connectivity to curated in-room dining, our boutique amenities support both productive journeys and restful stays.
                                 </p>
 
@@ -676,8 +670,8 @@ export default function Welcome({ rooms = [] }: Props) {
                                         'Valet Parking',
                                         'Dedicated Concierge',
                                     ].map((amenity, i) => (
-                                        <div key={i} className="flex items-center gap-2 text-xs font-medium text-[#0F1C2E]">
-                                            <div className="flex size-5 items-center justify-center rounded-full bg-[#7D1838]/10 text-[#7D1838]">
+                                        <div key={i} className="flex items-center gap-2 text-xs font-medium text-[#0F1C2E] dark:text-[#E9E2D7]">
+                                            <div className="flex size-5 items-center justify-center rounded-full bg-[#7D1838]/10 dark:bg-[#7D1838]/25 text-[#7D1838] dark:text-[#E25C80]">
                                                 <Check className="size-3" />
                                             </div>
                                             {amenity}
@@ -687,7 +681,7 @@ export default function Welcome({ rooms = [] }: Props) {
                             </div>
 
                             <div className="relative lg:col-span-7">
-                                <div className="overflow-hidden rounded-[28px] border border-[#E9E2D7] bg-white shadow-md">
+                                <div className="overflow-hidden rounded-[28px] border border-[#E9E2D7] dark:border-[#1E2E44] bg-white dark:bg-[#0F1C2E] shadow-md">
                                     <img
                                         src="https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=1200&q=80"
                                         alt="Grandview Hotel Poolside Suite view"
@@ -698,43 +692,43 @@ export default function Welcome({ rooms = [] }: Props) {
                         </div>
                     </section>
 
-                    {/* ── Section: Contact & Concierge (NO FRONT DESK) ── */}
-                    <section id="contact" className="border-t border-[#E9E2D7] bg-white py-20 lg:py-24">
+                    {/* ── Section: Contact & Concierge ── */}
+                    <section id="contact" className="border-t border-[#E9E2D7] dark:border-[#1E2E44] bg-white dark:bg-[#080E18] py-20 lg:py-24 transition-colors">
                         <div className="mx-auto w-full max-w-7xl px-6 lg:px-10">
                             <div className="grid gap-12 lg:grid-cols-12">
                                 <div className="lg:col-span-5 space-y-4">
-                                    <p className="text-[11px] font-semibold tracking-[0.24em] text-[#7D1838] uppercase">
+                                    <p className="text-[11px] font-semibold tracking-[0.24em] text-[#7D1838] dark:text-[#E25C80] uppercase">
                                         Reservations &amp; Inquiries
                                     </p>
-                                    <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] sm:text-4xl">
+                                    <h2 className="font-serif text-3xl font-medium tracking-tight text-[#0F1C2E] dark:text-[#F8F5EF] sm:text-4xl">
                                         We invite you to experience Grandview.
                                     </h2>
-                                    <p className="text-sm leading-relaxed text-[#606873]">
+                                    <p className="text-sm leading-relaxed text-[#606873] dark:text-[#9BA3AF]">
                                         Our concierge and reservations team is at your disposal for customized bookings, event inquiries, and private suite arrangements.
                                     </p>
                                 </div>
 
                                 <div className="grid gap-6 sm:grid-cols-2 lg:col-span-7">
-                                    <div className="rounded-2xl border border-[#E9E2D7] bg-[#F8F5EF] p-6 space-y-3">
-                                        <div className="flex size-10 items-center justify-center rounded-full bg-[#0F1C2E] text-[#C8A96B]">
+                                    <div className="rounded-2xl border border-[#E9E2D7] dark:border-[#1E2E44] bg-[#F8F5EF] dark:bg-[#0F1C2E] p-6 space-y-3">
+                                        <div className="flex size-10 items-center justify-center rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-[#C8A96B]">
                                             <Phone className="size-4" />
                                         </div>
-                                        <h3 className="font-serif text-lg font-medium text-[#0F1C2E]">Telephone Concierge</h3>
-                                        <p className="text-xs text-[#606873] leading-relaxed">
+                                        <h3 className="font-serif text-lg font-medium text-[#0F1C2E] dark:text-[#F8F5EF]">Telephone Concierge</h3>
+                                        <p className="text-xs text-[#606873] dark:text-[#9BA3AF] leading-relaxed">
                                             Immediate assistance for booking consultations and guest requests.
                                         </p>
-                                        <p className="font-mono text-sm font-semibold text-[#7D1838]">+63 (02) 8800-4726</p>
+                                        <p className="font-mono text-sm font-semibold text-[#7D1838] dark:text-[#E25C80]">+63 (02) 8800-4726</p>
                                     </div>
 
-                                    <div className="rounded-2xl border border-[#E9E2D7] bg-[#F8F5EF] p-6 space-y-3">
-                                        <div className="flex size-10 items-center justify-center rounded-full bg-[#0F1C2E] text-[#C8A96B]">
+                                    <div className="rounded-2xl border border-[#E9E2D7] dark:border-[#1E2E44] bg-[#F8F5EF] dark:bg-[#0F1C2E] p-6 space-y-3">
+                                        <div className="flex size-10 items-center justify-center rounded-full bg-[#0F1C2E] dark:bg-[#16273D] text-[#C8A96B]">
                                             <Mail className="size-4" />
                                         </div>
-                                        <h3 className="font-serif text-lg font-medium text-[#0F1C2E]">Email Concierge</h3>
-                                        <p className="text-xs text-[#606873] leading-relaxed">
+                                        <h3 className="font-serif text-lg font-medium text-[#0F1C2E] dark:text-[#F8F5EF]">Email Concierge</h3>
+                                        <p className="text-xs text-[#606873] dark:text-[#9BA3AF] leading-relaxed">
                                             For bespoke travel planning and specialized corporate accommodations.
                                         </p>
-                                        <p className="font-mono text-sm font-semibold text-[#7D1838]">reservations@grandviewsuites.com</p>
+                                        <p className="font-mono text-sm font-semibold text-[#7D1838] dark:text-[#E25C80]">reservations@grandviewsuites.com</p>
                                     </div>
                                 </div>
                             </div>

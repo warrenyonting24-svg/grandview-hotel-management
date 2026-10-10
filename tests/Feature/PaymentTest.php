@@ -3,11 +3,14 @@
 use App\Models\Guest;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Models\Room;
 use App\Models\User;
 use App\PaymentMethod;
 use App\PaymentStatus;
 use App\ReservationStatus;
 use App\UserRole;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // ──────────────────────────────────────────────
@@ -453,4 +456,210 @@ test('payment details display correctly', function () {
             ->where('reservationSummary.total', 8000)
             ->where('reservationSummary.paid', 3000)
             ->where('reservationSummary.remaining', 5000));
+});
+
+test('payment create limits initial reservations and includes preselected reservation', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+    $reservations = Reservation::factory()->count(15)->create([
+        'status' => ReservationStatus::Confirmed,
+    ]);
+
+    $oldReservation = $reservations->first();
+
+    $this->actingAs($admin)
+        ->get(route('payments.create', ['reservation_id' => $oldReservation->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('payments/create')
+            ->where('selectedReservationId', $oldReservation->id)
+            ->has('reservations')
+        );
+});
+
+test('payments search reservations returns matching results with expected fields', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+    $guest = Guest::factory()->create(['first_name' => 'Eleanor', 'last_name' => 'Vanderbilt']);
+    $room = Room::factory()->create(['room_number' => '404']);
+    $res = Reservation::factory()->create([
+        'guest_id' => $guest->id,
+        'room_id' => $room->id,
+        'reservation_number' => 'RES-99887',
+        'status' => ReservationStatus::Confirmed,
+    ]);
+
+    // Search by guest name
+    $this->actingAs($admin)
+        ->getJson(route('payments.search-reservations', ['q' => 'Vanderbilt']))
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonFragment([
+            'id' => $res->id,
+            'reservation_number' => 'RES-99887',
+        ]);
+
+    // Search by room number
+    $this->actingAs($admin)
+        ->getJson(route('payments.search-reservations', ['q' => '404']))
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonFragment([
+            'id' => $res->id,
+        ]);
+
+    // Excludes cancelled
+    $res->update(['status' => ReservationStatus::Cancelled]);
+    $this->actingAs($admin)
+        ->getJson(route('payments.search-reservations', ['q' => 'Vanderbilt']))
+        ->assertOk()
+        ->assertJsonCount(0);
+});
+
+// ──────────────────────────────────────────────
+// 17-23. Financial refunds, corrections, proofs & ledger metrics
+// ──────────────────────────────────────────────
+
+test('payment can be queued for verification with proof file attachment', function () {
+    Storage::fake('local');
+
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $reservation = Reservation::factory()->create(['total_amount' => 6000]);
+
+    $file = UploadedFile::fake()->image('transfer-proof.png');
+
+    $response = $this->actingAs($admin)->post(route('payments.store'), [
+        'reservation_id' => $reservation->id,
+        'amount' => 3000,
+        'payment_method' => 'bank_transfer',
+        'payment_date' => now()->toDateString(),
+        'reference_number' => 'WIRE-99881',
+        'requires_verification' => true,
+        'proof' => $file,
+    ]);
+
+    $response->assertRedirect();
+    $payment = Payment::where('reservation_id', $reservation->id)->first();
+    expect($payment)->not->toBeNull();
+    expect($payment->status)->toBe(PaymentStatus::Pending);
+    expect($payment->recorded_by_user_id)->toBe($admin->id);
+    expect($payment->has_proof)->toBeTrue();
+    expect($payment->proof_path)->not->toBeNull();
+
+    Storage::disk('local')->assertExists($payment->proof_path);
+
+    // Can download proof
+    $this->actingAs($admin)
+        ->get(route('payments.proof', $payment))
+        ->assertOk();
+});
+
+test('authorized staff can refund paid payment and balance is restored', function () {
+    $finance = User::factory()->create(['role' => UserRole::Finance]);
+    $reservation = Reservation::factory()->create(['total_amount' => 10000]);
+    $payment = Payment::factory()->create([
+        'reservation_id' => $reservation->id,
+        'amount' => 4000,
+        'status' => PaymentStatus::Paid,
+    ]);
+
+    expect($reservation->fresh()->remaining_balance)->toBe(6000.0);
+
+    $response = $this->actingAs($finance)->post(route('payments.refund', $payment), [
+        'reason' => 'Guest cancelled activity package on arrival',
+    ]);
+
+    $response->assertRedirect(route('payments.show', $payment));
+    $payment->refresh();
+    expect($payment->status)->toBe(PaymentStatus::Refunded);
+    expect($payment->reversed_by_user_id)->toBe($finance->id);
+    expect($payment->reversal_reason)->toBe('Guest cancelled activity package on arrival');
+
+    // Balance restored
+    expect($reservation->fresh()->remaining_balance)->toBe(10000.0);
+
+    // Audit log created
+    $this->assertDatabaseHas('audit_logs', [
+        'auditable_id' => $payment->id,
+        'action' => 'payment.refunded',
+    ]);
+});
+
+test('unauthorized staff cannot refund or void payments', function () {
+    $frontDesk = User::factory()->create(['role' => UserRole::FrontDesk]);
+    $payment = Payment::factory()->create([
+        'amount' => 2000,
+        'status' => PaymentStatus::Paid,
+    ]);
+
+    $this->actingAs($frontDesk)
+        ->post(route('payments.refund', $payment), ['reason' => 'Unauthorized refund attempt'])
+        ->assertForbidden();
+
+    $this->actingAs($frontDesk)
+        ->post(route('payments.void', $payment), ['reason' => 'Unauthorized void attempt'])
+        ->assertForbidden();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Paid);
+});
+
+test('paid payment can be voided as a correction with required reason', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $reservation = Reservation::factory()->create(['total_amount' => 5000]);
+    $payment = Payment::factory()->create([
+        'reservation_id' => $reservation->id,
+        'amount' => 2500,
+        'status' => PaymentStatus::Paid,
+    ]);
+
+    $response = $this->actingAs($admin)->post(route('payments.void', $payment), [
+        'reason' => 'Accidental duplicate entry by front desk cashier',
+    ]);
+
+    $response->assertRedirect(route('payments.show', $payment));
+    $payment->refresh();
+    expect($payment->status)->toBe(PaymentStatus::Voided);
+    expect($payment->reversed_by_user_id)->toBe($admin->id);
+    expect($payment->reversal_reason)->toBe('Accidental duplicate entry by front desk cashier');
+
+    // Audit log created
+    $this->assertDatabaseHas('audit_logs', [
+        'auditable_id' => $payment->id,
+        'action' => 'payment.voided',
+    ]);
+});
+
+test('financial overview metrics and range filters calculate correctly', function () {
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+    $res1 = Reservation::factory()->create(['total_amount' => 8000]);
+    $payment1 = Payment::factory()->create([
+        'reservation_id' => $res1->id,
+        'amount' => 3000,
+        'status' => PaymentStatus::Paid,
+        'payment_date' => now()->toDateString(),
+    ]);
+
+    $res2 = Reservation::factory()->create(['total_amount' => 5000]);
+    $payment2 = Payment::factory()->create([
+        'reservation_id' => $res2->id,
+        'amount' => 1500,
+        'status' => PaymentStatus::Pending,
+        'payment_date' => now()->subDays(2)->toDateString(),
+    ]);
+
+    $response = $this->actingAs($admin)
+        ->get(route('payments.index', [
+            'amount_min' => 2000,
+            'amount_max' => 4000,
+        ]));
+
+    $response->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('payments/index')
+            ->has('summary')
+            ->where('summary.collected.amount', fn ($amount) => $amount >= 3000)
+            ->where('summary.pending.amount', fn ($amount) => $amount >= 1500)
+            ->has('payments.data')
+        );
 });

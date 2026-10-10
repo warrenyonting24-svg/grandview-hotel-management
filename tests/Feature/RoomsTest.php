@@ -86,29 +86,38 @@ test('customer rooms show date-unavailable rooms without a booking action', func
         'status' => RoomStatus::Available,
     ]);
 
+    $checkIn = now()->addDays(5)->toDateString();
+    $checkOut = now()->addDays(7)->toDateString();
+
     Reservation::factory()->create([
         'room_id' => $unavailableRoom->id,
         'status' => ReservationStatus::Confirmed,
-        'check_in_date' => '2026-09-20',
-        'check_out_date' => '2026-09-22',
+        'check_in_date' => $checkIn,
+        'check_out_date' => $checkOut,
     ]);
 
     $this->actingAs($customer)
         ->get(route('rooms.index', [
-            'check_in_date' => '2026-09-20',
-            'check_out_date' => '2026-09-22',
+            'check_in_date' => $checkIn,
+            'check_out_date' => $checkOut,
         ]))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('dates.check_in_date', '2026-09-20')
-            ->where('dates.check_out_date', '2026-09-22')
+            ->where('dates.check_in_date', $checkIn)
+            ->where('dates.check_out_date', $checkOut)
             ->where('rooms.data.0.id', $unavailableRoom->id)
             ->where('rooms.data.0.is_available_for_dates', false)
             ->where('rooms.data.1.id', $availableRoom->id)
             ->where('rooms.data.1.is_available_for_dates', true));
 });
 
-test('legacy housekeeping role cannot access rooms', function () {
+test('housekeeping role can access rooms', function () {
     $this->actingAs(User::factory()->create(['role' => UserRole::Housekeeping]));
+
+    $this->get(route('rooms.index'))->assertOk();
+});
+
+test('legacy maintenance role cannot access rooms', function () {
+    $this->actingAs(User::factory()->create(['role' => UserRole::Maintenance]));
 
     $this->get(route('rooms.index'))->assertForbidden();
 });

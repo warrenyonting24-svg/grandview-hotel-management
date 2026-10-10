@@ -45,10 +45,20 @@ export function formatRoleLabel(role: string): string {
         case 'super_admin':
             return 'Super Admin';
         case 'admin':
-            return 'Admin / Manager';
+            return 'Admin';
+        case 'manager':
+            return 'Manager';
+        case 'front_desk':
+            return 'Front Desk';
+        case 'housekeeping':
+            return 'Housekeeping';
+        case 'finance':
+            return 'Finance';
         case 'customer':
             return 'Customer';
         default:
             return titleize(role);
     }
 }
+
+export const formatRole = formatRoleLabel;
