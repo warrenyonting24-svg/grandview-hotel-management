@@ -2,21 +2,15 @@
 
 namespace Database\Seeders;
 
-use App\FolioChargeCategory;
-use App\FolioChargeStatus;
 use App\GuestIdType;
 use App\Models\AuditLog;
-use App\Models\FolioCharge;
 use App\Models\Guest;
-use App\Models\GuestMerge;
-use App\Models\NightAudit;
 use App\Models\Payment;
 use App\Models\PaymentVerification;
 use App\Models\Reservation;
 use App\Models\Room;
-use App\Models\RoomMove;
+use App\Models\RoomType as RoomTypeModel;
 use App\Models\User;
-use App\NightAuditStatus;
 use App\PaymentMethod;
 use App\PaymentStatus;
 use App\ReservationStatus;
@@ -25,9 +19,9 @@ use App\RoomType;
 use App\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 
 class DemoDataSeeder extends Seeder
@@ -36,22 +30,31 @@ class DemoDataSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException('DemoDataSeeder cannot be run in production.');
+        }
+
         $this->removeLegacyDemoRecords();
 
         $users = $this->seedUsers();
-        $rooms = $this->seedRooms();
+        $roomTypes = $this->seedRoomTypes();
+        $rooms = $this->seedRooms($roomTypes);
         $guests = $this->seedGuests();
 
         $reservations = $this->seedReservations($users, $rooms, $guests);
         $payments = $this->seedPayments($reservations);
-        $this->syncRoomStatuses($rooms);
-
-        $this->seedIncidentalFolioCharges($reservations, $users);
         $this->seedPaymentVerifications($payments, $reservations, $users);
-        $this->seedRoomMoves($reservations, $rooms, $users);
-        $this->seedGuestMerges($guests, $users);
-        $this->seedNightAudits($users);
         $this->seedAuditLogs($users, $reservations, $payments);
+    }
+
+    /**
+     * Resolve the demo password from environment with a local-only fallback.
+     */
+    private function resolveDemoPassword(): string
+    {
+        $configured = env('DEMO_USER_PASSWORD');
+
+        return is_string($configured) && $configured !== '' ? $configured : self::DEMO_PASSWORD;
     }
 
     /**
@@ -59,36 +62,14 @@ class DemoDataSeeder extends Seeder
      */
     private function removeLegacyDemoRecords(): void
     {
-        // 1. Audit logs
         AuditLog::query()->delete();
-
-        // 2. Night audit runs
-        NightAudit::query()->delete();
-
-        // 3. Payment verifications
         PaymentVerification::query()->delete();
-
-        // 4. Payments
         Payment::query()->delete();
-
-        // 5. Folio charges
-        FolioCharge::query()->delete();
-
-        // 6. Room moves
-        RoomMove::query()->delete();
-
-        // 7. Guest merges
-        GuestMerge::query()->delete();
-
-        // 8. Reservations
         Reservation::query()->delete();
-
-        // 9. Guests
         Guest::query()->delete();
 
-        // 10. Remove test / temporary / personal email user accounts
         User::query()
-            ->where(function ($query) {
+            ->where(function ($query): void {
                 $query->where('email', 'like', '%@gmail.com')
                     ->orWhere('email', 'like', 'qa.customer%')
                     ->orWhere('email', 'reservations@grandview.test')
@@ -96,20 +77,13 @@ class DemoDataSeeder extends Seeder
             })
             ->delete();
 
-        // Reset auto-increment counters on MySQL if applicable
         if (DB::getDriverName() === 'mysql') {
-            try {
-                DB::statement('ALTER TABLE audit_logs AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE night_audit_runs AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE payment_verifications AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE payments AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE folio_charges AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE room_moves AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE guest_merges AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE reservations AUTO_INCREMENT = 1');
-                DB::statement('ALTER TABLE guests AUTO_INCREMENT = 1');
-            } catch (\Throwable) {
-                // Ignore if statements fail in restricted environments
+            foreach (['audit_logs', 'payment_verifications', 'payments', 'reservations', 'guests'] as $table) {
+                try {
+                    DB::statement("ALTER TABLE {$table} AUTO_INCREMENT = 1");
+                } catch (\Throwable) {
+                    // Ignore if statements fail in restricted environments
+                }
             }
         }
     }
@@ -119,25 +93,18 @@ class DemoDataSeeder extends Seeder
      */
     private function seedUsers(): array
     {
-        $definitions = [
-            // Primary 5 Demo Accounts on @example.test (as specified by prompt)
-            ['key' => 'super_admin', 'name' => 'Grandview Administrator', 'email' => 'admin@example.test', 'role' => UserRole::SuperAdmin],
-            ['key' => 'manager', 'name' => 'Victoria Sterling', 'email' => 'manager@example.test', 'role' => UserRole::Manager],
-            ['key' => 'front_desk', 'name' => 'Gabriel Ramos', 'email' => 'frontdesk@example.test', 'role' => UserRole::FrontDesk],
-            ['key' => 'housekeeping', 'name' => 'Elena Santos', 'email' => 'housekeeping@example.test', 'role' => UserRole::Housekeeping],
-            ['key' => 'customer_1', 'name' => 'Julian Mercer', 'email' => 'guest@example.test', 'role' => UserRole::Customer],
-            ['key' => 'finance', 'name' => 'Marcus Vance', 'email' => 'finance@example.test', 'role' => UserRole::Finance],
+        $password = $this->resolveDemoPassword();
 
-            // Departmental and portal demo accounts (preserving test compatibility)
-            ['key' => 'admin', 'name' => 'Grandview Admin', 'email' => 'admin@grandview.test', 'role' => UserRole::Admin],
-            ['key' => 'demo_super_admin', 'name' => 'Grandview Super Admin', 'email' => 'superadmin@grandview.test', 'role' => UserRole::SuperAdmin],
-            ['key' => 'demo_manager', 'name' => 'Victoria Sterling (Manager)', 'email' => 'manager@grandview.test', 'role' => UserRole::Manager],
-            ['key' => 'demo_front_desk', 'name' => 'Gabriel Ramos (Front Desk)', 'email' => 'frontdesk@grandview.test', 'role' => UserRole::FrontDesk],
-            ['key' => 'demo_housekeeping', 'name' => 'Elena Santos (Housekeeping)', 'email' => 'housekeeping@grandview.test', 'role' => UserRole::Housekeeping],
-            ['key' => 'demo_finance', 'name' => 'Marcus Vance (Finance)', 'email' => 'finance@grandview.test', 'role' => UserRole::Finance],
+        $definitions = [
+            // Primary 3-role demo accounts on @example.test
+            ['key' => 'administrator', 'name' => 'Grandview Administrator', 'email' => 'admin@example.test', 'role' => UserRole::Administrator],
+            ['key' => 'reservation_staff', 'name' => 'Gabriel Ramos', 'email' => 'staff@example.test', 'role' => UserRole::ReservationStaff],
+            ['key' => 'customer_1', 'name' => 'Julian Mercer', 'email' => 'guest@example.test', 'role' => UserRole::Customer],
+
+            // Secondary demo accounts on @grandview.test
+            ['key' => 'admin', 'name' => 'Grandview Admin', 'email' => 'admin@grandview.test', 'role' => UserRole::Administrator],
+            ['key' => 'staff_secondary', 'name' => 'Victoria Sterling', 'email' => 'staff@grandview.test', 'role' => UserRole::ReservationStaff],
             ['key' => 'customer_2', 'name' => 'Julian Mercer (Guest)', 'email' => 'customer@grandview.test', 'role' => UserRole::Customer],
-            ['key' => 'demo_customer', 'name' => 'Julian Mercer (Guest)', 'email' => 'customer@grandview.test', 'role' => UserRole::Customer],
-            ['key' => 'test_user', 'name' => 'Test User', 'email' => 'test@example.com', 'role' => UserRole::Customer],
 
             // Additional customer profiles
             ['key' => 'customer_3', 'name' => 'Sofia Ramirez', 'email' => 'sofia.ramirez@grandview.test', 'role' => UserRole::Customer],
@@ -157,7 +124,7 @@ class DemoDataSeeder extends Seeder
             $user->is_active = true;
 
             if (! $user->exists || empty($user->password)) {
-                $user->password = Hash::make(self::DEMO_PASSWORD);
+                $user->password = Hash::make($password);
             }
 
             if (! $user->email_verified_at) {
@@ -166,7 +133,6 @@ class DemoDataSeeder extends Seeder
 
             $user->save();
 
-            // Ensure Spatie role is assigned explicitly
             $spatieRoleName = $definition['role']->value;
             if (Role::query()->where('name', $spatieRoleName)->where('guard_name', 'web')->exists()) {
                 $user->syncRoles([$spatieRoleName]);
@@ -179,21 +145,55 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
+     * @return array<string, RoomTypeModel>
+     */
+    private function seedRoomTypes(): array
+    {
+        $definitions = [
+            ['slug' => 'single', 'name' => 'Single Room', 'short_description' => 'Cozy single room for solo travelers.', 'bed_configuration' => '1 Single Bed', 'size_sqm' => 22, 'sort_order' => 1, 'description' => 'Cozy single room with practical workspace and city outlook.'],
+            ['slug' => 'twin', 'name' => 'Twin Room', 'short_description' => 'Bright twin room with two single beds.', 'bed_configuration' => '2 Twin Beds', 'size_sqm' => 28, 'sort_order' => 2, 'description' => 'Bright twin room with two comfortable single beds for shared stays.'],
+            ['slug' => 'double', 'name' => 'Double Room', 'short_description' => 'Welcoming double room with queen bed.', 'bed_configuration' => '1 Queen Bed', 'size_sqm' => 30, 'sort_order' => 3, 'description' => 'Welcoming double room for city breaks and business travel.'],
+            ['slug' => 'deluxe', 'name' => 'Deluxe Room', 'short_description' => 'Generous deluxe room with king bed.', 'bed_configuration' => '1 King Bed', 'size_sqm' => 38, 'sort_order' => 4, 'description' => 'Generous deluxe room with refined sleeping area and seating nook.'],
+            ['slug' => 'suite', 'name' => 'Executive Suite', 'short_description' => 'Expansive luxury suite with living area.', 'bed_configuration' => '1 King Bed + Sofa', 'size_sqm' => 58, 'sort_order' => 5, 'description' => 'Expansive luxury suite with separate living and sleeping quarters.'],
+        ];
+
+        $roomTypes = [];
+
+        foreach ($definitions as $definition) {
+            $roomTypes[$definition['slug']] = RoomTypeModel::query()->updateOrCreate(
+                ['slug' => $definition['slug']],
+                [
+                    'name' => $definition['name'],
+                    'short_description' => $definition['short_description'],
+                    'description' => $definition['description'],
+                    'bed_configuration' => $definition['bed_configuration'],
+                    'size_sqm' => $definition['size_sqm'],
+                    'is_active' => true,
+                    'sort_order' => $definition['sort_order'],
+                ],
+            );
+        }
+
+        return $roomTypes;
+    }
+
+    /**
+     * @param  array<string, RoomTypeModel>  $roomTypes
      * @return array<int, Room>
      */
-    private function seedRooms(): array
+    private function seedRooms(array $roomTypes): array
     {
         $definitions = [
             // Floor 1
-            ['number' => '101', 'type' => RoomType::Single, 'floor' => 1, 'capacity' => 1, 'rate' => 2800, 'status' => RoomStatus::Occupied, 'description' => 'A quiet single room with a comfortable bed and practical workspace.', 'image_path' => 'rooms/room-101.jpg'],
-            ['number' => '102', 'type' => RoomType::Twin, 'floor' => 1, 'capacity' => 2, 'rate' => 3200, 'status' => RoomStatus::Occupied, 'description' => 'A bright twin room with two comfortable beds for shared stays.', 'image_path' => 'rooms/room-102.jpg'],
-            ['number' => '103', 'type' => RoomType::Double, 'floor' => 1, 'capacity' => 2, 'rate' => 3600, 'status' => RoomStatus::Cleaning, 'description' => 'A welcoming double room for short city stays and weekend visits.', 'image_path' => 'rooms/room-103.jpg'],
-            ['number' => '104', 'type' => RoomType::Double, 'floor' => 1, 'capacity' => 2, 'rate' => 3900, 'status' => RoomStatus::Cleaning, 'description' => 'A comfortable double room with a calm Grandview interior.', 'image_path' => 'rooms/room-104.jpg'],
-            ['number' => '105', 'type' => RoomType::Deluxe, 'floor' => 1, 'capacity' => 3, 'rate' => 4800, 'status' => RoomStatus::Occupied, 'description' => 'A generous deluxe room suited to families and longer stays.', 'image_path' => 'rooms/room-105.jpg'],
+            ['number' => '101', 'type' => RoomType::Single, 'floor' => 1, 'capacity' => 1, 'rate' => 2800, 'status' => RoomStatus::Available, 'description' => 'A quiet single room with a comfortable bed and practical workspace.', 'image_path' => 'rooms/room-101.jpg'],
+            ['number' => '102', 'type' => RoomType::Twin, 'floor' => 1, 'capacity' => 2, 'rate' => 3200, 'status' => RoomStatus::Available, 'description' => 'A bright twin room with two comfortable beds for shared stays.', 'image_path' => 'rooms/room-102.jpg'],
+            ['number' => '103', 'type' => RoomType::Double, 'floor' => 1, 'capacity' => 2, 'rate' => 3600, 'status' => RoomStatus::Available, 'description' => 'A welcoming double room for short city stays and weekend visits.', 'image_path' => 'rooms/room-103.jpg'],
+            ['number' => '104', 'type' => RoomType::Double, 'floor' => 1, 'capacity' => 2, 'rate' => 3900, 'status' => RoomStatus::Available, 'description' => 'A comfortable double room with a calm Grandview interior.', 'image_path' => 'rooms/room-104.jpg'],
+            ['number' => '105', 'type' => RoomType::Deluxe, 'floor' => 1, 'capacity' => 3, 'rate' => 4800, 'status' => RoomStatus::Available, 'description' => 'A generous deluxe room suited to families and longer stays.', 'image_path' => 'rooms/room-105.jpg'],
 
             // Floor 2
-            ['number' => '201', 'type' => RoomType::Deluxe, 'floor' => 2, 'capacity' => 2, 'rate' => 5200, 'status' => RoomStatus::Reserved, 'description' => 'A spacious deluxe room with a refined sleeping area and seating nook.', 'image_path' => 'rooms/room-201.jpg'],
-            ['number' => '202', 'type' => RoomType::Deluxe, 'floor' => 2, 'capacity' => 3, 'rate' => 5600, 'status' => RoomStatus::Reserved, 'description' => 'A larger deluxe room with extra space for business or leisure travel.', 'image_path' => 'rooms/room-202.jpg'],
+            ['number' => '201', 'type' => RoomType::Deluxe, 'floor' => 2, 'capacity' => 2, 'rate' => 5200, 'status' => RoomStatus::Available, 'description' => 'A spacious deluxe room with a refined sleeping area and seating nook.', 'image_path' => 'rooms/room-201.jpg'],
+            ['number' => '202', 'type' => RoomType::Deluxe, 'floor' => 2, 'capacity' => 3, 'rate' => 5600, 'status' => RoomStatus::Available, 'description' => 'A larger deluxe room with extra space for business or leisure travel.', 'image_path' => 'rooms/room-202.jpg'],
             ['number' => '203', 'type' => RoomType::Suite, 'floor' => 2, 'capacity' => 4, 'rate' => 7800, 'status' => RoomStatus::Available, 'description' => 'A family suite with separate living and sleeping areas.', 'image_path' => 'rooms/room-203.jpg'],
             ['number' => '204', 'type' => RoomType::Suite, 'floor' => 2, 'capacity' => 3, 'rate' => 6800, 'status' => RoomStatus::Available, 'description' => 'A junior suite with a generous sitting area and quiet outlook.', 'image_path' => 'rooms/room-204.jpg'],
             ['number' => '205', 'type' => RoomType::Suite, 'floor' => 2, 'capacity' => 4, 'rate' => 10500, 'status' => RoomStatus::Maintenance, 'description' => 'The Grand Suite, temporarily held for scheduled maintenance.', 'image_path' => 'rooms/room-205.jpg'],
@@ -201,20 +201,20 @@ class DemoDataSeeder extends Seeder
             // Floor 3
             ['number' => '301', 'type' => RoomType::Deluxe, 'floor' => 3, 'capacity' => 2, 'rate' => 5400, 'status' => RoomStatus::Available, 'description' => 'A spacious deluxe room on the third floor with city views.', 'image_path' => 'rooms/room-201.jpg'],
             ['number' => '302', 'type' => RoomType::Deluxe, 'floor' => 3, 'capacity' => 3, 'rate' => 5800, 'status' => RoomStatus::Available, 'description' => 'A deluxe family room offering comfort and generous natural light.', 'image_path' => 'rooms/room-202.jpg'],
-            ['number' => '303', 'type' => RoomType::Twin, 'floor' => 3, 'capacity' => 2, 'rate' => 3400, 'status' => RoomStatus::Cleaning, 'description' => 'A quiet twin room with two plush single beds.', 'image_path' => 'rooms/room-102.jpg'],
+            ['number' => '303', 'type' => RoomType::Twin, 'floor' => 3, 'capacity' => 2, 'rate' => 3400, 'status' => RoomStatus::Available, 'description' => 'A quiet twin room with two plush single beds.', 'image_path' => 'rooms/room-102.jpg'],
             ['number' => '304', 'type' => RoomType::Double, 'floor' => 3, 'capacity' => 2, 'rate' => 4000, 'status' => RoomStatus::Available, 'description' => 'A refined double room designed for business or leisure.', 'image_path' => 'rooms/room-104.jpg'],
             ['number' => '305', 'type' => RoomType::Suite, 'floor' => 3, 'capacity' => 4, 'rate' => 8200, 'status' => RoomStatus::Available, 'description' => 'A premium executive suite with dedicated lounge area.', 'image_path' => 'rooms/room-203.jpg'],
 
             // Floor 4
             ['number' => '401', 'type' => RoomType::Deluxe, 'floor' => 4, 'capacity' => 2, 'rate' => 5600, 'status' => RoomStatus::Available, 'description' => 'A comfortable deluxe room on Floor 4.', 'image_path' => 'rooms/room-201.jpg'],
-            ['number' => '402', 'type' => RoomType::Twin, 'floor' => 4, 'capacity' => 2, 'rate' => 3500, 'status' => RoomStatus::Cleaning, 'description' => 'A quiet twin room with modern amenities.', 'image_path' => 'rooms/room-102.jpg'],
+            ['number' => '402', 'type' => RoomType::Twin, 'floor' => 4, 'capacity' => 2, 'rate' => 3500, 'status' => RoomStatus::Available, 'description' => 'A quiet twin room with modern amenities.', 'image_path' => 'rooms/room-102.jpg'],
             ['number' => '403', 'type' => RoomType::Double, 'floor' => 4, 'capacity' => 2, 'rate' => 4200, 'status' => RoomStatus::Available, 'description' => 'An inviting double room with sleek finishings.', 'image_path' => 'rooms/room-104.jpg'],
             ['number' => '404', 'type' => RoomType::Deluxe, 'floor' => 4, 'capacity' => 3, 'rate' => 6000, 'status' => RoomStatus::Available, 'description' => 'An expansive deluxe room ideal for longer stays.', 'image_path' => 'rooms/room-202.jpg'],
             ['number' => '405', 'type' => RoomType::Suite, 'floor' => 4, 'capacity' => 4, 'rate' => 8500, 'status' => RoomStatus::Available, 'description' => 'A stylish corner suite with separate living room.', 'image_path' => 'rooms/room-204.jpg'],
 
             // Floor 5
             ['number' => '501', 'type' => RoomType::Single, 'floor' => 5, 'capacity' => 1, 'rate' => 3200, 'status' => RoomStatus::Available, 'description' => 'An elevated quiet single room with high-speed workspace.', 'image_path' => 'rooms/room-101.jpg'],
-            ['number' => '502', 'type' => RoomType::Twin, 'floor' => 5, 'capacity' => 2, 'rate' => 3600, 'status' => RoomStatus::Cleaning, 'description' => 'A bright twin room on the fifth floor.', 'image_path' => 'rooms/room-102.jpg'],
+            ['number' => '502', 'type' => RoomType::Twin, 'floor' => 5, 'capacity' => 2, 'rate' => 3600, 'status' => RoomStatus::Available, 'description' => 'A bright twin room on the fifth floor.', 'image_path' => 'rooms/room-102.jpg'],
             ['number' => '503', 'type' => RoomType::Double, 'floor' => 5, 'capacity' => 2, 'rate' => 4400, 'status' => RoomStatus::Available, 'description' => 'A spacious double room featuring skyline outlooks.', 'image_path' => 'rooms/room-103.jpg'],
             ['number' => '504', 'type' => RoomType::Deluxe, 'floor' => 5, 'capacity' => 3, 'rate' => 6200, 'status' => RoomStatus::Available, 'description' => 'A premier deluxe room with enhanced amenities.', 'image_path' => 'rooms/room-105.jpg'],
             ['number' => '505', 'type' => RoomType::Suite, 'floor' => 5, 'capacity' => 4, 'rate' => 8800, 'status' => RoomStatus::Available, 'description' => 'A generous luxury suite with panoramic city views.', 'image_path' => 'rooms/room-203.jpg'],
@@ -254,10 +254,12 @@ class DemoDataSeeder extends Seeder
         Room::query()->whereNotIn('room_number', $canonicalNumbers)->delete();
 
         foreach ($definitions as $definition) {
+            $roomTypeSlug = $definition['type']->value;
             $rooms[(int) $definition['number']] = Room::query()->updateOrCreate(
                 ['room_number' => $definition['number']],
                 [
                     'room_type' => $definition['type'],
+                    'room_type_id' => $roomTypes[$roomTypeSlug]->id ?? null,
                     'floor' => $definition['floor'],
                     'capacity' => $definition['capacity'],
                     'price_per_night' => $definition['rate'],
@@ -329,18 +331,20 @@ class DemoDataSeeder extends Seeder
     private function seedReservations(array $users, array $rooms, array $guests): array
     {
         $today = CarbonImmutable::today();
-        $definitions = [
-            // 5 Checked-out past stays
-            ['key' => 'past-01', 'guest' => 'sofia', 'customer' => 'customer_3', 'room' => '101', 'start' => -20, 'nights' => 2, 'status' => ReservationStatus::CheckedOut, 'adults' => 1, 'children' => 0],
-            ['key' => 'past-02', 'guest' => 'daniel', 'customer' => 'customer_4', 'room' => '102', 'start' => -15, 'nights' => 3, 'status' => ReservationStatus::CheckedOut, 'adults' => 1, 'children' => 0],
-            ['key' => 'past-03', 'guest' => 'amelia', 'customer' => 'customer_5', 'room' => '103', 'start' => -10, 'nights' => 2, 'status' => ReservationStatus::CheckedOut, 'adults' => 2, 'children' => 0],
-            ['key' => 'past-04', 'guest' => 'lucas', 'customer' => 'customer_6', 'room' => '104', 'start' => -7, 'nights' => 3, 'status' => ReservationStatus::CheckedOut, 'adults' => 1, 'children' => 0],
-            ['key' => 'past-05', 'guest' => 'grace', 'customer' => 'customer_4', 'room' => '105', 'start' => -30, 'nights' => 2, 'status' => ReservationStatus::CheckedOut, 'adults' => 2, 'children' => 0],
+        $confirmerId = $users['reservation_staff']->id ?? $users['administrator']->id ?? null;
 
-            // 3 Currently in-house active stays (CheckedIn)
-            ['key' => 'current-01', 'guest' => 'atwo', 'customer' => 'customer_1', 'room' => '101', 'start' => -1, 'nights' => 3, 'status' => ReservationStatus::CheckedIn, 'adults' => 1, 'children' => 0],
-            ['key' => 'current-02', 'guest' => 'sofia', 'customer' => 'customer_2', 'room' => '102', 'start' => -2, 'nights' => 4, 'status' => ReservationStatus::CheckedIn, 'adults' => 1, 'children' => 0],
-            ['key' => 'departure-today', 'guest' => 'maya', 'customer' => 'customer_7', 'room' => '105', 'start' => -2, 'nights' => 2, 'status' => ReservationStatus::CheckedIn, 'adults' => 2, 'children' => 1],
+        $definitions = [
+            // 5 Completed past stays
+            ['key' => 'past-01', 'guest' => 'sofia', 'customer' => 'customer_3', 'room' => '101', 'start' => -20, 'nights' => 2, 'status' => ReservationStatus::Completed, 'adults' => 1, 'children' => 0],
+            ['key' => 'past-02', 'guest' => 'daniel', 'customer' => 'customer_4', 'room' => '102', 'start' => -15, 'nights' => 3, 'status' => ReservationStatus::Completed, 'adults' => 1, 'children' => 0],
+            ['key' => 'past-03', 'guest' => 'amelia', 'customer' => 'customer_5', 'room' => '103', 'start' => -10, 'nights' => 2, 'status' => ReservationStatus::Completed, 'adults' => 2, 'children' => 0],
+            ['key' => 'past-04', 'guest' => 'lucas', 'customer' => 'customer_6', 'room' => '104', 'start' => -7, 'nights' => 3, 'status' => ReservationStatus::Completed, 'adults' => 1, 'children' => 0],
+            ['key' => 'past-05', 'guest' => 'grace', 'customer' => 'customer_4', 'room' => '105', 'start' => -30, 'nights' => 2, 'status' => ReservationStatus::Completed, 'adults' => 2, 'children' => 0],
+
+            // 3 Active confirmed stays
+            ['key' => 'current-01', 'guest' => 'atwo', 'customer' => 'customer_1', 'room' => '101', 'start' => -1, 'nights' => 3, 'status' => ReservationStatus::Confirmed, 'adults' => 1, 'children' => 0],
+            ['key' => 'current-02', 'guest' => 'sofia', 'customer' => 'customer_2', 'room' => '102', 'start' => -2, 'nights' => 4, 'status' => ReservationStatus::Confirmed, 'adults' => 1, 'children' => 0],
+            ['key' => 'departure-today', 'guest' => 'maya', 'customer' => 'customer_7', 'room' => '105', 'start' => -2, 'nights' => 2, 'status' => ReservationStatus::Confirmed, 'adults' => 2, 'children' => 1],
 
             // 2 Arriving today (Confirmed)
             ['key' => 'arrival-today-01', 'guest' => 'ethan', 'customer' => 'customer_8', 'room' => '103', 'start' => 0, 'nights' => 2, 'status' => ReservationStatus::Confirmed, 'adults' => 1, 'children' => 0],
@@ -352,7 +356,7 @@ class DemoDataSeeder extends Seeder
             ['key' => 'upcoming-04', 'guest' => 'emma', 'customer' => 'customer_2', 'room' => '204', 'start' => 18, 'nights' => 5, 'status' => ReservationStatus::Confirmed, 'adults' => 2, 'children' => 0],
             ['key' => 'upcoming-05', 'guest' => 'liam', 'customer' => null, 'room' => '203', 'start' => 22, 'nights' => 2, 'status' => ReservationStatus::Confirmed, 'adults' => 2, 'children' => 0],
 
-            // 2 Pending verification / awaiting deposit
+            // 2 Pending reservations awaiting verification / deposit
             ['key' => 'upcoming-02', 'guest' => 'atwo', 'customer' => 'customer_1', 'room' => '202', 'start' => 7, 'nights' => 4, 'status' => ReservationStatus::Pending, 'adults' => 1, 'children' => 1],
             ['key' => 'pending-02', 'guest' => 'benjamin', 'customer' => 'customer_3', 'room' => '204', 'start' => 28, 'nights' => 2, 'status' => ReservationStatus::Pending, 'adults' => 1, 'children' => 0],
 
@@ -367,6 +371,7 @@ class DemoDataSeeder extends Seeder
             $checkOut = $checkIn->addDays($definition['nights']);
             $room = $rooms[(int) $definition['room']];
             $customer = $definition['customer'] ? ($users[$definition['customer']] ?? null) : null;
+            $status = $definition['status'];
 
             $attributes = [
                 'guest_id' => $guests[$definition['guest']]->id,
@@ -376,14 +381,18 @@ class DemoDataSeeder extends Seeder
                 'check_out_date' => $checkOut->toDateString(),
                 'adults' => $definition['adults'],
                 'children' => $definition['children'],
-                'status' => $definition['status'],
+                'status' => $status,
                 'price_per_night' => $room->price_per_night,
                 'number_of_nights' => $definition['nights'],
                 'total_amount' => (float) $room->price_per_night * $definition['nights'],
-                'special_requests' => $definition['status'] === ReservationStatus::CheckedIn ? 'Guest currently in-house.' : null,
+                'special_requests' => null,
                 'notes' => 'Demo seed: '.$definition['key'],
-                'checked_in_at' => $definition['status'] === ReservationStatus::CheckedIn ? $checkIn->setTime(14, 30) : null,
-                'checked_out_at' => $definition['status'] === ReservationStatus::CheckedOut ? $checkOut->setTime(11, 15) : null,
+                'confirmed_at' => in_array($status, [ReservationStatus::Confirmed, ReservationStatus::Completed], true) ? $checkIn->subDay() : null,
+                'confirmed_by_user_id' => in_array($status, [ReservationStatus::Confirmed, ReservationStatus::Completed], true) ? $confirmerId : null,
+                'cancelled_at' => $status === ReservationStatus::Cancelled ? $today->subDay() : null,
+                'cancelled_by_user_id' => $status === ReservationStatus::Cancelled ? $confirmerId : null,
+                'cancellation_reason' => $status === ReservationStatus::Cancelled ? 'Guest changed travel schedule.' : null,
+                'hold_expires_at' => $status === ReservationStatus::Pending ? now()->addHours(24) : null,
             ];
 
             $reservation = Reservation::query()->where('notes', 'Demo seed: '.$definition['key'])->first();
@@ -412,7 +421,7 @@ class DemoDataSeeder extends Seeder
             ['reservation' => 'arrival-today-01', 'parts' => [0.5], 'method' => PaymentMethod::BankTransfer],
             ['reservation' => 'arrival-today-02', 'parts' => [1.0], 'method' => PaymentMethod::Card],
             ['reservation' => 'upcoming-01', 'parts' => [0.35], 'method' => PaymentMethod::BankTransfer],
-            ['reservation' => 'upcoming-02', 'parts' => [0.25], 'method' => PaymentMethod::Other],
+            ['reservation' => 'upcoming-02', 'parts' => [0.25], 'method' => PaymentMethod::GCash],
             ['reservation' => 'upcoming-03', 'parts' => [], 'method' => PaymentMethod::Card],
             ['reservation' => 'upcoming-04', 'parts' => [0.6], 'method' => PaymentMethod::Card],
             ['reservation' => 'upcoming-05', 'parts' => [1.0], 'method' => PaymentMethod::Cash],
@@ -454,137 +463,20 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * @param  array<int, Room>  $rooms
-     */
-    private function syncRoomStatuses(array $rooms): void
-    {
-        foreach ($rooms as $roomNumber => $room) {
-            $status = match ((string) $roomNumber) {
-                '101', '102', '105' => RoomStatus::Occupied,
-                '201', '202' => RoomStatus::Reserved,
-                '103' => RoomStatus::Cleaning,
-                '205' => RoomStatus::Maintenance,
-                default => RoomStatus::Available,
-            };
-
-            $room->update(['status' => $status]);
-        }
-    }
-
-    /**
-     * Seed incidental folio charges for active and completed stays.
-     *
-     * @param  array<string, Reservation>  $reservations
-     * @param  array<string, User>  $users
-     */
-    private function seedIncidentalFolioCharges(array $reservations, array $users): void
-    {
-        $staffUser = $users['manager'] ?? $users['front_desk'] ?? null;
-
-        $incidentals = [
-            [
-                'reservation' => 'current-01',
-                'category' => FolioChargeCategory::Restaurant,
-                'description' => 'Grandview Bistro Dinner Service',
-                'quantity' => 1,
-                'unit_price' => 1850.00,
-                'date' => Carbon::yesterday()->setTime(20, 0),
-                'notes' => 'Table 4 room charge.',
-            ],
-            [
-                'reservation' => 'current-01',
-                'category' => FolioChargeCategory::Breakfast,
-                'description' => 'Continental Breakfast Buffet',
-                'quantity' => 1,
-                'unit_price' => 650.00,
-                'date' => Carbon::today()->setTime(8, 30),
-                'notes' => 'Buffet package.',
-            ],
-            [
-                'reservation' => 'current-02',
-                'category' => FolioChargeCategory::Laundry,
-                'description' => 'Express Laundry & Pressing Service',
-                'quantity' => 2,
-                'unit_price' => 210.00,
-                'date' => Carbon::yesterday()->setTime(16, 0),
-                'notes' => 'Two garments laundered.',
-            ],
-            [
-                'reservation' => 'departure-today',
-                'category' => FolioChargeCategory::Minibar,
-                'description' => 'Executive Minibar Consumption',
-                'quantity' => 1,
-                'unit_price' => 380.00,
-                'date' => Carbon::yesterday()->setTime(22, 15),
-                'notes' => 'Beverage restock.',
-            ],
-            [
-                'reservation' => 'departure-today',
-                'category' => FolioChargeCategory::ExtraBed,
-                'description' => 'Extra Rollaway Bed Service',
-                'quantity' => 2,
-                'unit_price' => 600.00,
-                'date' => Carbon::today()->subDays(2)->setTime(15, 0),
-                'notes' => 'Requested for child.',
-            ],
-            [
-                'reservation' => 'past-01',
-                'category' => FolioChargeCategory::Other,
-                'description' => 'Airport Private Chauffeur Transfer',
-                'quantity' => 1,
-                'unit_price' => 1500.00,
-                'date' => Carbon::today()->subDays(20)->setTime(12, 0),
-                'notes' => 'Terminal 3 pickup.',
-            ],
-            [
-                'reservation' => 'past-02',
-                'category' => FolioChargeCategory::Restaurant,
-                'description' => 'Lobby Lounge Beverages & Tapas',
-                'quantity' => 1,
-                'unit_price' => 2100.00,
-                'date' => Carbon::today()->subDays(14)->setTime(21, 0),
-                'notes' => 'Late night dining.',
-            ],
-        ];
-
-        foreach ($incidentals as $item) {
-            $reservation = $reservations[$item['reservation']] ?? null;
-            if (! $reservation) {
-                continue;
-            }
-
-            FolioCharge::create([
-                'reservation_id' => $reservation->id,
-                'charge_category' => $item['category'],
-                'description' => $item['description'],
-                'quantity' => $item['quantity'],
-                'unit_price' => $item['unit_price'],
-                'total_amount' => $item['quantity'] * $item['unit_price'],
-                'charge_date' => $item['date'],
-                'created_by_user_id' => $staffUser?->id,
-                'notes' => $item['notes'],
-                'status' => FolioChargeStatus::Active,
-            ]);
-        }
-    }
-
-    /**
-     * Seed payment verifications.
-     *
      * @param  array<string, Payment>  $payments
      * @param  array<string, Reservation>  $reservations
      * @param  array<string, User>  $users
      */
     private function seedPaymentVerifications(array $payments, array $reservations, array $users): void
     {
-        $verifier = $users['manager'] ?? $users['super_admin'] ?? null;
+        $verifier = $users['administrator'] ?? $users['reservation_staff'] ?? null;
 
         $configs = [
             ['ref' => 'GV-DEMO-03-01', 'res' => 'past-03', 'status' => 'verified', 'reason' => null, 'notes' => 'Bank transfer verified with transaction slip.'],
             ['ref' => 'GV-DEMO-08-01', 'res' => 'arrival-today-01', 'status' => 'verified', 'reason' => null, 'notes' => 'Advance 50% deposit confirmed via BDO Online.'],
             ['ref' => 'GV-DEMO-10-01', 'res' => 'upcoming-01', 'status' => 'verified', 'reason' => null, 'notes' => 'Reservation deposit verified.'],
-            ['ref' => 'GV-DEMO-11-01', 'res' => 'upcoming-02', 'status' => 'pending', 'reason' => null, 'notes' => 'Awaiting bank clearance confirmation.'],
-            ['ref' => 'GV-DEMO-17-01', 'res' => 'past-05', 'status' => 'verified', 'reason' => null, 'notes' => 'Settlement verified during past check-out.'],
+            ['ref' => 'GV-DEMO-11-01', 'res' => 'upcoming-02', 'status' => 'pending', 'reason' => null, 'notes' => 'Awaiting GCash confirmation.'],
+            ['ref' => 'GV-DEMO-17-01', 'res' => 'past-05', 'status' => 'verified', 'reason' => null, 'notes' => 'Settlement verified for completed stay.'],
         ];
 
         foreach ($configs as $cfg) {
@@ -603,367 +495,44 @@ class DemoDataSeeder extends Seeder
                 ]);
             }
         }
-
-        // Add 1 pending verification on current-01 for review demonstration
-        if (isset($payments['GV-DEMO-05-01'], $reservations['current-01'])) {
-            PaymentVerification::create([
-                'payment_id' => $payments['GV-DEMO-05-01']->id,
-                'reservation_id' => $reservations['current-01']->id,
-                'status' => 'pending',
-                'verified_by_user_id' => null,
-                'verified_at' => null,
-                'rejection_reason' => null,
-                'notes' => 'Credit card pre-authorization slip attached.',
-            ]);
-        }
     }
 
     /**
-     * Seed room moves history.
-     *
-     * @param  array<string, Reservation>  $reservations
-     * @param  array<int, Room>  $rooms
-     * @param  array<string, User>  $users
-     */
-    private function seedRoomMoves(array $reservations, array $rooms, array $users): void
-    {
-        $staffUser = $users['front_desk'] ?? $users['manager'] ?? null;
-
-        $moves = [
-            [
-                'reservation' => 'current-01',
-                'from' => 104,
-                'to' => 101,
-                'reason' => 'Guest requested single room facing garden courtyard',
-                'notes' => 'Front desk accommodated request at check-in.',
-                'moved_at' => Carbon::yesterday()->setTime(15, 0),
-            ],
-            [
-                'reservation' => 'current-02',
-                'from' => 103,
-                'to' => 102,
-                'reason' => 'Plumbing maintenance inspection scheduled in Room 103',
-                'notes' => 'Moved before guest arrival.',
-                'moved_at' => Carbon::today()->subDays(2)->setTime(11, 30),
-            ],
-            [
-                'reservation' => 'departure-today',
-                'from' => 201,
-                'to' => 105,
-                'reason' => 'Family requested lower floor accessibility for stroller',
-                'notes' => 'Moved to ground floor Deluxe Room 105.',
-                'moved_at' => Carbon::today()->subDays(2)->setTime(16, 45),
-            ],
-            [
-                'reservation' => 'past-01',
-                'from' => 202,
-                'to' => 101,
-                'reason' => 'Guest requested early check-in on ready room',
-                'notes' => 'Room 101 was inspected and available first.',
-                'moved_at' => Carbon::today()->subDays(20)->setTime(13, 0),
-            ],
-            [
-                'reservation' => 'past-04',
-                'from' => 203,
-                'to' => 104,
-                'reason' => 'Air conditioning adjustment required',
-                'notes' => 'Moved to Room 104.',
-                'moved_at' => Carbon::today()->subDays(7)->setTime(18, 0),
-            ],
-        ];
-
-        foreach ($moves as $move) {
-            $reservation = $reservations[$move['reservation']] ?? null;
-            $fromRoom = $rooms[$move['from']] ?? null;
-            $toRoom = $rooms[$move['to']] ?? null;
-
-            if ($reservation && $fromRoom && $toRoom) {
-                RoomMove::create([
-                    'reservation_id' => $reservation->id,
-                    'from_room_id' => $fromRoom->id,
-                    'to_room_id' => $toRoom->id,
-                    'user_id' => $staffUser?->id,
-                    'reason' => $move['reason'],
-                    'notes' => $move['notes'],
-                    'moved_at' => $move['moved_at'],
-                ]);
-            }
-        }
-    }
-
-    /**
-     * Seed guest merges history.
-     *
-     * @param  array<string, Guest>  $guests
-     * @param  array<string, User>  $users
-     */
-    private function seedGuestMerges(array $guests, array $users): void
-    {
-        $staffUser = $users['manager'] ?? $users['super_admin'] ?? null;
-
-        // Create 3 temporary secondary guest records that were merged into existing surviving profiles
-        $duplicate1 = Guest::create([
-            'first_name' => 'Julian',
-            'last_name' => 'Mercer Jr.',
-            'email' => 'julian.duplicate@example.test',
-            'phone' => '+63 917 555 9901',
-            'city' => 'Manila',
-            'country' => 'Philippines',
-            'id_type' => GuestIdType::Passport,
-            'id_number' => 'PASS-DUP-01',
-            'is_active' => false,
-            'merged_into_guest_id' => $guests['atwo']->id,
-            'merged_at' => now()->subDays(5),
-            'notes' => 'Merged into primary guest profile.',
-        ]);
-
-        $duplicate2 = Guest::create([
-            'first_name' => 'Sofia M.',
-            'last_name' => 'Ramirez',
-            'email' => 'sofia.duplicate@example.test',
-            'phone' => '+63 917 555 9902',
-            'city' => 'Makati',
-            'country' => 'Philippines',
-            'id_type' => GuestIdType::NationalId,
-            'id_number' => 'NAT-DUP-02',
-            'is_active' => false,
-            'merged_into_guest_id' => $guests['sofia']->id,
-            'merged_at' => now()->subDays(12),
-            'notes' => 'Merged into primary guest profile.',
-        ]);
-
-        $duplicate3 = Guest::create([
-            'first_name' => 'Daniel',
-            'last_name' => 'de la Cruz',
-            'email' => 'daniel.duplicate@example.test',
-            'phone' => '+63 917 555 9903',
-            'city' => 'Quezon City',
-            'country' => 'Philippines',
-            'id_type' => GuestIdType::DriverLicense,
-            'id_number' => 'DL-DUP-03',
-            'is_active' => false,
-            'merged_into_guest_id' => $guests['daniel']->id,
-            'merged_at' => now()->subDays(18),
-            'notes' => 'Merged into primary guest profile.',
-        ]);
-
-        GuestMerge::create([
-            'source_guest_id' => $duplicate1->id,
-            'surviving_guest_id' => $guests['atwo']->id,
-            'user_id' => $staffUser?->id ?? 1,
-            'reason' => 'Online reservation created duplicate profile; merged with loyalty record.',
-            'notes' => 'Consolidated stay history and contact records.',
-            'reservations_moved_count' => 1,
-        ]);
-
-        GuestMerge::create([
-            'source_guest_id' => $duplicate2->id,
-            'surviving_guest_id' => $guests['sofia']->id,
-            'user_id' => $staffUser?->id ?? 1,
-            'reason' => 'Middle initial variation upon phone booking.',
-            'notes' => 'Verified against National ID number.',
-            'reservations_moved_count' => 0,
-        ]);
-
-        GuestMerge::create([
-            'source_guest_id' => $duplicate3->id,
-            'surviving_guest_id' => $guests['daniel']->id,
-            'user_id' => $staffUser?->id ?? 1,
-            'reason' => 'Typo in surname prefix during front desk inquiry.',
-            'notes' => 'Merged successfully into master profile.',
-            'reservations_moved_count' => 1,
-        ]);
-    }
-
-    /**
-     * Seed 5 historical Night Audit runs.
-     *
-     * @param  array<string, User>  $users
-     */
-    private function seedNightAudits(array $users): void
-    {
-        $auditor = $users['manager'] ?? $users['super_admin'] ?? null;
-        $today = CarbonImmutable::today();
-
-        for ($i = 5; $i >= 1; $i--) {
-            $date = $today->subDays($i)->toDateString();
-
-            NightAudit::create([
-                'audit_date' => $date,
-                'status' => NightAuditStatus::Completed,
-                'run_by_user_id' => $auditor?->id,
-                'arrivals_total' => 4 + ($i % 3),
-                'arrivals_checked_in' => 4 + ($i % 3),
-                'arrivals_no_show' => 0,
-                'departures_total' => 3 + ($i % 2),
-                'departures_checked_out' => 3 + ($i % 2),
-                'departures_pending' => 0,
-                'in_house_total' => 5 + $i,
-                'overstays_count' => 0,
-                'rooms_occupied' => 5 + $i,
-                'rooms_available' => 38 - $i,
-                'rooms_cleaning' => 2,
-                'rooms_maintenance' => 1,
-                'accommodation_revenue' => 28500.00 + ($i * 1800),
-                'incidental_revenue' => 4200.00 + ($i * 450),
-                'total_revenue' => 32700.00 + ($i * 2250),
-                'payments_collected' => 31000.00 + ($i * 2100),
-                'outstanding_balances' => 1700.00 + ($i * 150),
-                'notes' => "Daily Night Audit for {$date} closed successfully. All room charges posted.",
-                'completed_at' => Carbon::parse($date)->addDay()->setTime(2, 30),
-            ]);
-        }
-    }
-
-    /**
-     * Seed system audit logs.
-     *
      * @param  array<string, User>  $users
      * @param  array<string, Reservation>  $reservations
      * @param  array<string, Payment>  $payments
      */
     private function seedAuditLogs(array $users, array $reservations, array $payments): void
     {
-        $admin = $users['super_admin'] ?? null;
-        $manager = $users['manager'] ?? null;
-        $frontDesk = $users['front_desk'] ?? null;
+        $admin = $users['administrator'] ?? null;
+        $staff = $users['reservation_staff'] ?? null;
 
-        $logs = [
+        $entries = [
             [
-                'user' => $admin,
-                'action' => 'auth.login',
-                'type' => User::class,
-                'id' => $admin?->id,
-                'description' => 'System administrator logged in from secure terminal.',
-                'created_at' => now()->subHours(6),
+                'user_id' => $staff?->id,
+                'action' => 'reservations.confirm',
+                'auditable_type' => Reservation::class,
+                'auditable_id' => $reservations['arrival-today-01']->id ?? null,
+                'description' => 'Confirmed reservation '.($reservations['arrival-today-01']->reservation_number ?? ''),
             ],
             [
-                'user' => $frontDesk,
-                'action' => 'reservations.create',
-                'type' => Reservation::class,
-                'id' => $reservations['current-01']->id ?? 1,
-                'description' => 'Front desk staff created reservation for Julian Mercer.',
-                'created_at' => now()->subHours(5),
-            ],
-            [
-                'user' => $frontDesk,
-                'action' => 'checkin.perform',
-                'type' => Reservation::class,
-                'id' => $reservations['current-01']->id ?? 1,
-                'description' => 'Checked in Julian Mercer into Room 101.',
-                'created_at' => now()->subHours(4),
-            ],
-            [
-                'user' => $frontDesk,
-                'action' => 'payments.create',
-                'type' => Payment::class,
-                'id' => reset($payments)->id ?? 1,
-                'description' => 'Processed advance deposit payment via Card.',
-                'created_at' => now()->subHours(4),
-            ],
-            [
-                'user' => $manager,
-                'action' => 'night_audit.run',
-                'type' => NightAudit::class,
-                'id' => 1,
-                'description' => 'Manager completed business day night audit run.',
-                'created_at' => now()->subHours(10),
-            ],
-            [
-                'user' => $manager,
-                'action' => 'guests.merge',
-                'type' => Guest::class,
-                'id' => 1,
-                'description' => 'Consolidated duplicate customer profile records.',
-                'created_at' => now()->subDays(1),
-            ],
-            [
-                'user' => $frontDesk,
-                'action' => 'room_move.perform',
-                'type' => RoomMove::class,
-                'id' => 1,
-                'description' => 'Moved guest from Room 104 to Room 101 upon check-in.',
-                'created_at' => now()->subDays(1),
-            ],
-            [
-                'user' => $manager,
-                'action' => 'rooms.status_update',
-                'type' => Room::class,
-                'id' => 10,
-                'description' => 'Marked Suite 205 under maintenance for AC servicing.',
-                'created_at' => now()->subDays(2),
-            ],
-            [
-                'user' => $frontDesk,
-                'action' => 'checkout.perform',
-                'type' => Reservation::class,
-                'id' => $reservations['past-04']->id ?? 4,
-                'description' => 'Processed check-out and settled folio for Lucas Bennett.',
-                'created_at' => now()->subDays(7),
-            ],
-            [
-                'user' => $admin,
-                'action' => 'roles.assign',
-                'type' => User::class,
-                'id' => $frontDesk?->id,
-                'description' => 'Assigned front_desk operational role permissions.',
-                'created_at' => now()->subDays(10),
-            ],
-            [
-                'user' => $manager,
-                'action' => 'payment.verify',
-                'type' => PaymentVerification::class,
-                'id' => 1,
-                'description' => 'Verified online bank transfer slip for advance booking.',
-                'created_at' => now()->subHours(3),
-            ],
-            [
-                'user' => $frontDesk,
-                'action' => 'folio.charge',
-                'type' => FolioCharge::class,
-                'id' => 1,
-                'description' => 'Posted restaurant dinner incidental charge to Room 101 folio.',
-                'created_at' => now()->subHours(2),
-            ],
-            [
-                'user' => $admin,
-                'action' => 'system.backup',
-                'type' => null,
-                'id' => null,
-                'description' => 'Database snapshot and backup routine executed.',
-                'created_at' => now()->subHours(1),
-            ],
-            [
-                'user' => $manager,
-                'action' => 'reports.financial',
-                'type' => null,
-                'id' => null,
-                'description' => 'Exported monthly PMS revenue and occupancy report.',
-                'created_at' => now()->subDays(3),
-            ],
-            [
-                'user' => $frontDesk,
-                'action' => 'housekeeping.inspect',
-                'type' => Room::class,
-                'id' => 1,
-                'description' => 'Inspected and certified Single Room 101 as clean.',
-                'created_at' => now()->subDays(1),
+                'user_id' => $admin?->id,
+                'action' => 'payment.verified',
+                'auditable_type' => Payment::class,
+                'auditable_id' => $payments['GV-DEMO-08-01']->id ?? null,
+                'description' => 'Verified deposit payment '.($payments['GV-DEMO-08-01']->payment_number ?? ''),
             ],
         ];
 
-        foreach ($logs as $log) {
+        foreach ($entries as $entry) {
             AuditLog::create([
-                'user_id' => $log['user']?->id,
-                'action' => $log['action'],
-                'auditable_type' => $log['type'],
-                'auditable_id' => $log['id'],
-                'description' => $log['description'],
-                'old_values' => null,
-                'new_values' => null,
-                'metadata' => ['platform' => 'Grandview PMS', 'environment' => app()->environment()],
+                'user_id' => $entry['user_id'],
+                'action' => $entry['action'],
+                'auditable_type' => $entry['auditable_type'],
+                'auditable_id' => $entry['auditable_id'],
+                'description' => $entry['description'],
                 'ip_address' => '127.0.0.1',
-                'user_agent' => 'GrandviewPMS/2026.1 (Windows NT 10.0; Win64; x64)',
-                'created_at' => $log['created_at'],
+                'user_agent' => 'DemoDataSeeder',
             ]);
         }
     }

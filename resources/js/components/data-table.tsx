@@ -23,8 +23,8 @@ export function DataTable({
 
 export function DataTableHead({ children }: { children: ReactNode }) {
     return (
-        <thead>
-            <tr className="border-b border-border bg-brand-ivory-deep/70 dark:bg-brand-surface-raised/80 text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+        <thead className="border-b border-border bg-brand-ivory-deep/70 dark:bg-brand-surface-raised/80">
+            <tr className="text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
                 {children}
             </tr>
         </thead>

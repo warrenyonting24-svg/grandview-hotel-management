@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\PaymentVerification;
 use App\Models\Reservation;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\PaymentMethod;
 use App\PaymentStatus;
@@ -35,11 +36,8 @@ class PaymentController extends Controller
      * @var list<UserRole>
      */
     private const VERIFIER_ROLES = [
-        UserRole::SuperAdmin,
-        UserRole::Admin,
-        UserRole::Manager,
-        UserRole::Finance,
-        UserRole::FrontDesk,
+        UserRole::Administrator,
+        UserRole::ReservationStaff,
     ];
 
     public function __construct(private PaymentLedgerService $ledger) {}
@@ -112,9 +110,9 @@ class PaymentController extends Controller
             'statuses' => collect(PaymentStatus::cases())->map(fn (PaymentStatus $s): array => ['value' => $s->value, 'label' => $s->label()])->all(),
             'can' => [
                 'create' => $user->can('payment.create'),
-                'verify' => $user->hasUserRole(...self::VERIFIER_ROLES),
+                'verify' => $user->can('payment.verify'),
                 'viewReservations' => $user->can('reservations.view'),
-                'viewGuests' => $user->can('guests.view'),
+                'viewGuests' => $user->can('customers.view'),
             ],
         ]);
     }
@@ -126,7 +124,7 @@ class PaymentController extends Controller
         ])['q'] ?? null;
 
         $reservations = Reservation::query()
-            ->with(['guest', 'room', 'payments', 'charges'])
+            ->with(['guest', 'room', 'payments'])
             ->where('status', '!=', ReservationStatus::Cancelled)
             ->search($search)
             ->latest()
@@ -144,13 +142,13 @@ class PaymentController extends Controller
         $selectedReservation = null;
         if ($selectedReservationId) {
             $selectedReservation = Reservation::query()
-                ->with(['guest', 'room', 'payments', 'charges'])
+                ->with(['guest', 'room', 'payments'])
                 ->where('status', '!=', ReservationStatus::Cancelled)
                 ->find($selectedReservationId);
         }
 
         $initialReservations = Reservation::query()
-            ->with(['guest', 'room', 'payments', 'charges'])
+            ->with(['guest', 'room', 'payments'])
             ->where('status', '!=', ReservationStatus::Cancelled)
             ->latest()
             ->limit(10)
@@ -394,12 +392,12 @@ class PaymentController extends Controller
             'refundThreshold' => (float) config('hotel.refund_approval_threshold', 10000.00),
             'can' => [
                 'refund' => $user->can('payment.refund') && $payment->status === PaymentStatus::Paid,
-                'refundHighValue' => $user->can('payment.refund_high_value'),
+                'refundHighValue' => $user->can('payment.refund'),
                 'void' => $user->can('payment.refund') && in_array($payment->status, [PaymentStatus::Paid, PaymentStatus::Pending], true),
-                'verify' => $isPending && $hasOpenVerification && ($user->can('payment.verify') || $user->hasUserRole(...self::VERIFIER_ROLES)),
-                'receipt' => $user->can('documents.view'),
+                'verify' => $isPending && $hasOpenVerification && $user->can('payment.verify'),
+                'receipt' => $user->can('payment.view'),
                 'viewReservation' => $user->can('reservations.view'),
-                'viewGuest' => $user->can('guests.view'),
+                'viewGuest' => $user->can('customers.view'),
                 'recordPayment' => $user->can('payment.create') && $reservation && $reservation->status !== ReservationStatus::Cancelled && (float) $reservation->remaining_balance > 0,
             ],
         ]);
@@ -562,13 +560,11 @@ class PaymentController extends Controller
             'recordedBy' => $recordedBy,
             'printedAt' => Carbon::now()->toIso8601String(),
             'hotelInfo' => [
-                'name' => 'Grandview Hotel & Suites',
-                'tagline' => 'Luxury Hospitality & Suites',
-                'address' => '100 Grand Boulevard, Bonifacio Global City, Metro Manila, Philippines 1634',
-                'phone' => '+63 (2) 8123-4567',
-                'email' => 'finance@grandviewhotel.com',
-                'website' => 'www.grandviewhotel.com',
-                'tin' => 'TIN 004-892-110-000 VAT Reg.',
+                'name' => SystemSetting::getValue('hotel_name', 'Grandview Hotel & Suites'),
+                'tagline' => SystemSetting::getValue('about_short', 'Hospitality & Reservations'),
+                'address' => SystemSetting::getValue('hotel_address', 'Not set'),
+                'phone' => SystemSetting::getValue('contact_phone', 'Not set'),
+                'email' => SystemSetting::getValue('contact_email', 'Not set'),
             ],
             'backUrl' => route('payments.show', $payment),
         ]);

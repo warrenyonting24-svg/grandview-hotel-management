@@ -20,11 +20,6 @@ class RoleMiddleware
 
         abort_unless($user !== null && $user->is_active, 403);
 
-        // Super Admin has full administrative access across all staff routes
-        if ($user->isSuperAdmin() && ! in_array('customer', $roles, true)) {
-            return $next($request);
-        }
-
         $allowedRoles = array_values(array_filter(
             array_map(fn (string $role) => UserRole::tryFrom($role), $roles),
             fn (?UserRole $role) => $role !== null,

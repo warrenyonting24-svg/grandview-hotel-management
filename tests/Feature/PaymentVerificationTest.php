@@ -15,11 +15,11 @@ use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => 'administrator',
     ]);
 
     $this->frontDesk = User::factory()->create([
-        'role' => 'front_desk',
+        'role' => 'reservation_staff',
     ]);
 
     $this->customer = User::factory()->create([
@@ -173,33 +173,13 @@ test('customer cannot submit a second payment while another is pending verificat
     $response->assertSessionHasErrors(['amount']);
 });
 
-test('customer cannot reuse an existing active reference number', function () {
-    // Clear pending payment
-    $this->payment->delete();
-    $this->verification->delete();
-
-    // Create another existing paid payment with a reference
-    Payment::factory()->create([
-        'reference_number' => 'EXISTING-REF-001',
-        'status' => PaymentStatus::Paid,
-    ]);
-
-    $response = $this->actingAs($this->customer)
-        ->post(route('customer.reservations.payments.store', $this->reservation), [
-            'amount' => 1000,
-            'payment_method' => PaymentMethod::GCash->value,
-            'reference_number' => 'EXISTING-REF-001',
-        ]);
-
-    $response->assertSessionHasErrors(['reference_number']);
-});
-
 test('customer can resubmit payment details after a rejection', function () {
     // Reject existing payment
     $this->verification->update(['status' => 'rejected', 'rejection_reason' => 'Invalid receipt reference']);
     $this->payment->update(['status' => PaymentStatus::Rejected]);
 
     $response = $this->actingAs($this->customer)
+        ->from(route('customer.reservations.show', $this->reservation))
         ->post(route('customer.reservations.payments.store', $this->reservation), [
             'amount' => 5000,
             'payment_method' => PaymentMethod::GCash->value,

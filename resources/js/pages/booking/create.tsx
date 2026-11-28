@@ -47,10 +47,19 @@ type Props = {
 const formatCurrency = (amount: number) =>
     `₱${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const labelize = (value: string) =>
-    value.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const roomTypeSlug = (val: unknown): string => {
+    if (typeof val === 'string') return val;
+    if (val && typeof val === 'object') {
+        const obj = val as { slug?: string; name?: string };
+        return obj.slug ?? obj.name ?? '';
+    }
+    return '';
+};
 
-const formatRoomTypeName = (type: string) => {
+const labelize = (value: unknown) =>
+    roomTypeSlug(value).replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const formatRoomTypeName = (type: unknown) => {
     const clean = labelize(type);
     if (clean.toLowerCase() === 'suite') {
         return 'Suite';
@@ -58,8 +67,8 @@ const formatRoomTypeName = (type: string) => {
     return `${clean} Room`;
 };
 
-const getBedInfo = (roomType: string) => {
-    switch (roomType.toLowerCase()) {
+const getBedInfo = (roomType: unknown) => {
+    switch (roomTypeSlug(roomType).toLowerCase()) {
         case 'single':
             return '1 Single Bed';
         case 'twin':
@@ -313,7 +322,7 @@ export default function CustomerBooking({
     return (
         <>
             <Head title="Book a Room · Grandview Hotel & Suites" />
-            <PageShell className="max-w-6xl space-y-8">
+            <PageShell className="space-y-8">
                 {/* Header with clear breadcrumbs */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-6">
                     <div>
@@ -529,7 +538,7 @@ export default function CustomerBooking({
                                                 const bedInfo = getBedInfo(room.room_type);
                                                 const imageSrc =
                                                     room.image_url ||
-                                                    fallbackTypeImages[room.room_type.toLowerCase()] ||
+                                                    fallbackTypeImages[roomTypeSlug(room.room_type).toLowerCase()] ||
                                                     null;
 
                                                 return (

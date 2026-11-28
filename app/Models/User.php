@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Jobs\SendEmailVerificationNotificationJob;
 use App\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Auth\MustVerifyEmail;
@@ -90,44 +90,19 @@ class User extends Authenticatable implements MustVerifyEmailContract
         });
     }
 
-    public function isSuperAdmin(): bool
+    public function isAdministrator(): bool
     {
-        return $this->role === UserRole::SuperAdmin;
+        return $this->role === UserRole::Administrator;
     }
 
-    public function isAdmin(): bool
+    public function isReservationStaff(): bool
     {
-        return $this->role === UserRole::Admin;
-    }
-
-    public function isManager(): bool
-    {
-        return $this->role === UserRole::Manager;
-    }
-
-    public function isFrontDesk(): bool
-    {
-        return $this->role === UserRole::FrontDesk;
-    }
-
-    public function isHousekeeping(): bool
-    {
-        return $this->role === UserRole::Housekeeping;
-    }
-
-    public function isFinance(): bool
-    {
-        return $this->role === UserRole::Finance;
+        return $this->role === UserRole::ReservationStaff;
     }
 
     public function isCustomer(): bool
     {
         return $this->role === UserRole::Customer;
-    }
-
-    public function isOwner(): bool
-    {
-        return $this->isSuperAdmin();
     }
 
     public function hasUserRole(UserRole ...$roles): bool
@@ -138,11 +113,6 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function canAccessAdministrativeModules(): bool
     {
         return $this->role !== null && $this->role !== UserRole::Customer && $this->role->isStaff();
-    }
-
-    public function hasPermissionViaRoleMatrix(string $permission): bool
-    {
-        return $this->role?->hasPermission($permission) ?? false;
     }
 
     /**
@@ -167,5 +137,13 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);
+    }
+
+    /**
+     * Send the email verification notification via a queued job to avoid blocking registration.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        SendEmailVerificationNotificationJob::dispatch($this);
     }
 }

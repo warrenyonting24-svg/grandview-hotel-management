@@ -19,8 +19,8 @@ export default function AppSidebarLayout({
                 <div className="print:hidden">
                     <CustomerHeader breadcrumbs={breadcrumbs} />
                 </div>
-                <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-                    <div className="mx-auto max-w-7xl">{children}</div>
+                <main className="flex-1">
+                    <div className="mx-auto w-full max-w-7xl">{children}</div>
                 </main>
             </div>
         );
@@ -28,10 +28,8 @@ export default function AppSidebarLayout({
 
     return (
         <AppShell variant="sidebar">
-            <div className="print:hidden">
-                <AppSidebar />
-            </div>
-            <AppContent variant="sidebar" className="min-w-0 overflow-x-clip print:m-0 print:w-full print:overflow-visible print:p-0">
+            <AppSidebar />
+            <AppContent variant="sidebar" className="min-w-0 flex-1 overflow-x-clip print:m-0 print:w-full print:overflow-visible print:p-0">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
                 {children}
             </AppContent>

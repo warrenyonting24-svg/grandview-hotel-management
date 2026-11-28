@@ -311,5 +311,5 @@ test('user can log in with new password and old password no longer works', funct
     $this->post(route('login.store'), [
         'email' => $user->email,
         'password' => 'GrandviewNew2026!',
-    ])->assertRedirect(route('dashboard'));
+    ])->assertRedirect(route('customer.dashboard'));
 });

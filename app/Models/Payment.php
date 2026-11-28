@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -109,16 +108,6 @@ class Payment extends Model
     public function verification(): HasOne
     {
         return $this->hasOne(PaymentVerification::class);
-    }
-
-    /**
-     * @return BelongsToMany<CashReconciliation, $this>
-     */
-    public function cashReconciliations(): BelongsToMany
-    {
-        return $this->belongsToMany(CashReconciliation::class, 'cash_reconciliation_payments')
-            ->withPivot(['payment_method', 'amount'])
-            ->withTimestamps();
     }
 
     /**

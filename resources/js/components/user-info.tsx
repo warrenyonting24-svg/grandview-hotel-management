@@ -4,12 +4,8 @@ import { cn } from '@/lib/utils';
 import type { User, UserRole } from '@/types';
 
 const roleDisplayLabels: Record<UserRole, string> = {
-    super_admin: 'Super Admin',
-    admin: 'Admin',
-    manager: 'Manager',
-    front_desk: 'Front Desk',
-    housekeeping: 'Housekeeping',
-    finance: 'Finance',
+    administrator: 'Administrator',
+    reservation_staff: 'Reservation Staff',
     customer: 'Customer',
 };
 

@@ -19,7 +19,7 @@ class UpdateGuestRequest extends FormRequest
 
         return $guest instanceof Guest
             ? ($this->user()?->can('update', $guest) ?? false)
-            : ($this->user()?->can('guests.update') ?? false);
+            : ($this->user()?->can('customers.update') ?? false);
     }
 
     /**

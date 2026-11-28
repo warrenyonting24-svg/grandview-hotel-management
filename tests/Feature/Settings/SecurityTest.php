@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('security page is displayed', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => time()])
@@ -18,7 +18,7 @@ test('security page is displayed', function () {
 });
 
 test('security page requires password confirmation', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $response = $this->actingAs($user)
         ->get(route('security.edit'));
@@ -27,7 +27,7 @@ test('security page requires password confirmation', function () {
 });
 
 test('password can be updated', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $response = $this
         ->actingAs($user)
@@ -47,7 +47,7 @@ test('password can be updated', function () {
 });
 
 test('password confirmation is required to update password', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $this->actingAs($user)
         ->from(route('security.edit'))
@@ -59,7 +59,7 @@ test('password confirmation is required to update password', function () {
 });
 
 test('new password must pass the password rules', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $this->actingAs($user)
         ->put(route('user-password.update'), [
@@ -87,7 +87,7 @@ test('customer can update their own password', function () {
 });
 
 test('correct password must be provided to update password', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $response = $this
         ->actingAs($user)
@@ -104,7 +104,7 @@ test('correct password must be provided to update password', function () {
 });
 
 test('users cannot update another account password', function () {
-    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $admin = User::factory()->create(['role' => UserRole::Administrator]);
     $customer = User::factory()->create(['role' => UserRole::Customer]);
 
     $this->actingAs($admin)
@@ -123,7 +123,7 @@ test('users cannot update another account password', function () {
 });
 
 test('admin users with profile access can update their password', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::Administrator]);
 
     $this->actingAs($user)
         ->put(route('user-password.update'), [

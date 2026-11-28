@@ -92,29 +92,29 @@ export function CustomerNextStep({
             'Looking to reschedule your trip? Browse our real-time suite availability for your upcoming travel dates.';
         primaryAction = {
             label: 'Book Another Room',
-            href: '/booking',
+            href: '/book',
             icon: Sparkles,
             variant: 'gold',
         };
         secondaryAction = {
             label: 'View Stay History',
-            href: '/my-reservations',
+            href: '/account/reservations',
         };
-    } else if (reservation.status === 'checked_out') {
+    } else if (reservation.status === 'completed') {
         // Completed stay
         icon = Receipt;
         eyebrow = 'Stay Completed';
         title = 'Your stay has been completed.';
-        description = `Thank you for staying at Grandview Hotel & Suites. Your room folio ${reservation.reservation_number} is finalized.`;
+        description = `Thank you for staying at Grandview Hotel & Suites. Your reservation ${reservation.reservation_number} is finalized.`;
         primaryAction = {
-            label: 'View Folio / Invoice',
-            href: `/my-reservations/${reservation.id}/folio`,
+            label: 'View Reservation & Receipts',
+            href: `/account/reservations/${reservation.id}`,
             icon: FileText,
             variant: 'gold',
         };
         secondaryAction = {
             label: 'Book Another Room',
-            href: '/booking',
+            href: '/book',
             icon: Sparkles,
         };
     } else if (isOverdueCheckout || stayPhase === 'overdue_checkout') {
@@ -123,44 +123,44 @@ export function CustomerNextStep({
         eyebrow = 'Departure Action Required';
         title = 'Scheduled check-out date has passed.';
         description = hasRemainingBalance
-            ? `Your scheduled checkout date has passed. Please proceed to the Front Desk to finalize departure and settle your open folio balance of ${formatCurrency(remainingBalance)}.`
-            : 'Your scheduled checkout date has passed. Please proceed to the Front Desk to finalize departure or request a stay extension.';
+            ? `Your scheduled check-out date has passed. Please contact our reservation team to settle your open balance of ${formatCurrency(remainingBalance)}.`
+            : 'Your scheduled check-out date has passed. Thank you for staying with Grandview Hotel & Suites.';
         badge = 'Overdue Departure';
         primaryAction = hasRemainingBalance
             ? {
                   label: `Settle Balance (${formatCurrency(remainingBalance)})`,
-                  href: `/my-reservations/${reservation.id}#payment-section`,
+                  href: `/account/reservations/${reservation.id}#payment-section`,
                   icon: CreditCard,
                   variant: 'gold',
               }
             : {
                   label: 'View Stay Details',
-                  href: `/my-reservations/${reservation.id}`,
+                  href: `/account/reservations/${reservation.id}`,
                   icon: ArrowRight,
                   variant: 'gold',
               };
         secondaryAction = {
-            label: 'View Guest Folio',
-            href: `/my-reservations/${reservation.id}/folio`,
+            label: 'All My Bookings',
+            href: '/account/reservations',
             icon: FileText,
         };
-    } else if (stayPhase === 'in_residence' || reservation.status === 'checked_in') {
+    } else if (stayPhase === 'in_residence') {
         // Active In Residence Stay
         if (hasRemainingBalance) {
             icon = CreditCard;
             eyebrow = 'Active Stay';
             title = `Enjoy your stay. Your current balance is ${formatCurrency(remainingBalance)}.`;
             description =
-                'You can settle your open balance online or at the Front Desk anytime prior to your 12:00 PM check-out.';
+                'You can settle your open balance online anytime prior to your 12:00 PM check-out.';
             primaryAction = {
                 label: 'Settle Balance',
-                href: `/my-reservations/${reservation.id}#payment-section`,
+                href: `/account/reservations/${reservation.id}#payment-section`,
                 icon: CreditCard,
                 variant: 'gold',
             };
             secondaryAction = {
                 label: 'View Current Stay',
-                href: `/my-reservations/${reservation.id}`,
+                href: `/account/reservations/${reservation.id}`,
                 icon: ArrowRight,
             };
         } else {

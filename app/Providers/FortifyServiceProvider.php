@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Responses\LoginResponse;
 use App\Models\User;
 use App\Services\EmailVerificationOtpService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -15,6 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -27,6 +29,11 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->singleton(
             FailedPasswordResetLinkRequestResponse::class,
             \App\Http\Responses\FailedPasswordResetLinkRequestResponse::class
+        );
+
+        $this->app->singleton(
+            LoginResponseContract::class,
+            LoginResponse::class
         );
     }
 

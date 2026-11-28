@@ -13,11 +13,11 @@ use App\RoomStatus;
 
 beforeEach(function () {
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => 'administrator',
     ]);
 
     $this->frontDesk = User::factory()->create([
-        'role' => 'front_desk',
+        'role' => 'reservation_staff',
     ]);
 
     $this->customer = User::factory()->create([

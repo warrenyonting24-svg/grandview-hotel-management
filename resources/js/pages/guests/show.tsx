@@ -30,7 +30,6 @@ import { useState } from 'react';
 import GuestController, {
     edit,
     index,
-    merge as mergeAction,
 } from '@/actions/App/Http/Controllers/GuestController';
 import { create as createReservation, show as showReservation } from '@/actions/App/Http/Controllers/ReservationController';
 import Heading from '@/components/heading';
@@ -159,23 +158,17 @@ export default function ShowGuest({
         ? reservationList.length
         : (reservations?.total ?? reservationList.length);
 
-    const [statusFilter, setStatusFilter] = useState<'all' | 'in_house' | 'upcoming' | 'completed' | 'cancelled' | 'no_show'>('all');
-    const [mergeModalOpen, setMergeModalOpen] = useState(false);
+    const [statusFilter, setStatusFilter] = useState<'all' | 'confirmed' | 'upcoming' | 'completed' | 'cancelled'>('all');
     const [stayDetailsModalOpen, setStayDetailsModalOpen] = useState(false);
     const [stayNotes, setStayNotes] = useState(guest?.notes ?? '');
     const [isSavingStayNotes, setIsSavingStayNotes] = useState(false);
-    const [selectedTargetGuestId, setSelectedTargetGuestId] = useState<string>('');
-    const [mergeReason, setMergeReason] = useState<string>('Duplicate profile cleanup');
-    const [mergeNotes, setMergeNotes] = useState<string>('');
-    const [isMerging, setIsMerging] = useState(false);
-    const [mergeErrors, setMergeErrors] = useState<Record<string, string>>({});
 
     const today = new Date().toISOString().slice(0, 10);
 
     // If guest is missing or undefined
     if (!guest) {
         return (
-            <PageShell className="max-w-6xl space-y-6">
+            <PageShell className="space-y-6">
                 <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
                     <p className="text-muted-foreground text-sm">Guest profile could not be located.</p>
                     <Button variant="outline" size="sm" asChild>
@@ -193,58 +186,14 @@ export default function ShowGuest({
     const filteredReservations = reservationList.filter((r) => {
         if (!r) return false;
         if (statusFilter === 'all') return true;
-        if (statusFilter === 'in_house') return r.status === 'checked_in';
+        if (statusFilter === 'confirmed') return r.status === 'confirmed';
         if (statusFilter === 'upcoming') {
             return (r.status === 'confirmed' || r.status === 'pending') && (r.check_in_date ?? '') >= today;
         }
-        if (statusFilter === 'completed') return r.status === 'checked_out';
+        if (statusFilter === 'completed') return r.status === 'completed';
         if (statusFilter === 'cancelled') return r.status === 'cancelled';
-        if (statusFilter === 'no_show') return r.status === 'no_show';
         return true;
     });
-
-    // Room moves across all reservations (from controller or extracted safely)
-    const allRoomMoves: RoomMoveHistoryItem[] = roomMoves.length > 0
-        ? roomMoves
-        : reservationList.flatMap((r) =>
-            (r.room_moves ?? []).map((m) => ({
-                id: m.id,
-                reservation_id: r.id,
-                reservation_number: r.reservation_number,
-                from_room_number: m.from_room?.room_number ?? '—',
-                to_room_number: m.to_room?.room_number ?? '—',
-                moved_at: m.moved_at,
-                moved_by: m.user?.name ?? 'Staff',
-                reason: m.reason,
-                notes: m.notes,
-            })),
-        );
-
-    function handleMergeSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        setIsMerging(true);
-        setMergeErrors({});
-
-        router.post(
-            mergeAction.url(guest.id),
-            {
-                target_guest_id: selectedTargetGuestId,
-                reason: mergeReason,
-                notes: mergeNotes || null,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setMergeModalOpen(false);
-                    setIsMerging(false);
-                },
-                onError: (errs) => {
-                    setMergeErrors(errs);
-                    setIsMerging(false);
-                },
-            },
-        );
-    }
 
     function handleSaveStayDetails(e: React.FormEvent) {
         e.preventDefault();
@@ -270,7 +219,7 @@ export default function ShowGuest({
     return (
         <>
             <Head title={`Guest Profile — ${guest.first_name} ${guest.last_name}`} />
-            <PageShell className="max-w-6xl space-y-6">
+            <PageShell className="space-y-6">
                 <Heading
                     eyebrow="Guest CRM Profile"
                     title={`${guest.first_name} ${guest.last_name}`}
@@ -335,21 +284,6 @@ export default function ShowGuest({
                                     </Link>
                                 </Button>
                             )}
-
-                            {!isMerged && canMerge && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                        setMergeModalOpen(true);
-                                        setMergeErrors({});
-                                    }}
-                                    className="gap-1.5 text-muted-foreground hover:text-foreground"
-                                >
-                                    <Users className="size-3.5" />
-                                    Merge Profile
-                                </Button>
-                            )}
                         </div>
                     }
                 />
@@ -396,91 +330,9 @@ export default function ShowGuest({
                         </div>
                         <Button size="sm" variant="outline" className="border-brand-success/40 text-xs font-semibold" asChild>
                             <Link href={showReservation(currentReservation.id)}>
-                                View Folio
+                                View Booking
                             </Link>
                         </Button>
-                    </div>
-                )}
-
-                {/* Potential Duplicate Banner */}
-                {!isMerged && potentialDuplicates.length > 0 && (
-                    <div className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-4 text-sm shadow-sm space-y-3">
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2">
-                                <AlertTriangle className="size-5 text-amber-600 dark:text-amber-400" />
-                                <h3 className="font-semibold text-amber-900 dark:text-amber-200">
-                                    Potential Duplicate Records Detected ({potentialDuplicates.length})
-                                </h3>
-                            </div>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="border-amber-500/40 text-amber-800 hover:bg-amber-500/10 dark:text-amber-300"
-                                onClick={() => {
-                                    if (potentialDuplicates[0]) {
-                                        setSelectedTargetGuestId(potentialDuplicates[0].guest.id.toString());
-                                    }
-                                    setMergeModalOpen(true);
-                                }}
-                            >
-                                Review & Merge
-                            </Button>
-                        </div>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                            {potentialDuplicates.map((dup) => (
-                                <div
-                                    key={dup.guest.id}
-                                    className="flex items-center justify-between rounded-lg border border-border bg-card p-3 text-xs"
-                                >
-                                    <div>
-                                        <div className="font-semibold text-sm">
-                                            <Link
-                                                href={GuestController.show(dup.guest.id)}
-                                                className="hover:underline text-foreground"
-                                            >
-                                                {dup.guest.first_name} {dup.guest.last_name}
-                                            </Link>{' '}
-                                            <span className="text-muted-foreground font-normal">
-                                                (GST-{dup.guest.id.toString().padStart(5, '0')})
-                                            </span>
-                                        </div>
-                                        <div className="mt-1 flex flex-wrap gap-1">
-                                            {dup.matched_fields.email && (
-                                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">
-                                                    Email Match
-                                                </span>
-                                            )}
-                                            {dup.matched_fields.phone && (
-                                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">
-                                                    Phone Match
-                                                </span>
-                                            )}
-                                            {dup.matched_fields.id_number && (
-                                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">
-                                                    ID Match
-                                                </span>
-                                            )}
-                                            {dup.matched_fields.name && !dup.matched_fields.email && !dup.matched_fields.phone && (
-                                                <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
-                                                    Name Similarity
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="h-8 text-xs font-semibold text-brand-gold"
-                                        onClick={() => {
-                                            setSelectedTargetGuestId(dup.guest.id.toString());
-                                            setMergeModalOpen(true);
-                                        }}
-                                    >
-                                        Merge Into...
-                                    </Button>
-                                </div>
-                            ))}
-                        </div>
                     </div>
                 )}
 
@@ -616,11 +468,10 @@ export default function ShowGuest({
                         <div className="flex flex-wrap items-center gap-1.5">
                             {[
                                 { key: 'all', label: `All (${totalReservationsCount})` },
-                                { key: 'in_house', label: 'In-House' },
+                                { key: 'confirmed', label: 'Confirmed' },
                                 { key: 'upcoming', label: `Upcoming (${stats?.upcoming_count ?? 0})` },
                                 { key: 'completed', label: `Completed (${stats?.completed_count ?? 0})` },
                                 { key: 'cancelled', label: `Cancelled (${stats?.cancellation_count ?? 0})` },
-                                { key: 'no_show', label: `No-Show (${stats?.no_show_count ?? 0})` },
                             ].map((tab) => (
                                 <button
                                     key={tab.key}
@@ -753,204 +604,7 @@ export default function ShowGuest({
                         </div>
                     )}
                 </div>
-
-                {/* ── ROOM MOVE & TRANSFER HISTORY ── */}
-                {allRoomMoves.length > 0 && (
-                    <div className="overflow-hidden rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6 space-y-4">
-                        <div className="flex items-center gap-2">
-                            <ArrowRightLeft className="size-4 text-brand-gold" />
-                            <h2 className="font-serif text-lg font-semibold text-foreground">
-                                Room Move History ({allRoomMoves.length})
-                            </h2>
-                        </div>
-                        <div className="divide-y divide-border rounded-md border border-border">
-                            {allRoomMoves.map((m) => (
-                                <div key={m.id} className="p-3 text-xs space-y-1.5">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="flex items-center gap-2 font-medium">
-                                            <span className="font-mono font-bold text-foreground">
-                                                {m.reservation_number}:
-                                            </span>
-                                            <span className="rounded bg-muted px-2 py-0.5">
-                                                Room {m.from_room_number ?? m.from_room?.room_number ?? '—'}
-                                            </span>
-                                            <ArrowRight className="size-3 text-muted-foreground" />
-                                            <span className="rounded bg-brand-burgundy/10 text-brand-burgundy dark:text-brand-gold px-2 py-0.5 font-bold">
-                                                Room {m.to_room_number ?? m.to_room?.room_number ?? '—'}
-                                            </span>
-                                        </div>
-                                        <span className="text-muted-foreground">
-                                            {formatDateTime(m.moved_at)}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
-                                        <span>Reason: <strong className="text-foreground">{m.reason ?? 'Operational transfer'}</strong></span>
-                                        {(m.moved_by || m.user) && <span>Staff: <strong className="text-foreground">{m.moved_by ?? m.user?.name}</strong></span>}
-                                        {m.notes && <span>Notes: <em>{m.notes}</em></span>}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* ── MERGE AUDIT TRAIL ── */}
-                {guest.merges_as_surviving && guest.merges_as_surviving.length > 0 && (
-                    <div className="overflow-hidden rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6 space-y-4">
-                        <div className="flex items-center gap-2">
-                            <Users className="size-4 text-brand-gold" />
-                            <h2 className="font-serif text-lg font-semibold text-foreground">
-                                Consolidated Profiles Audit History ({guest.merges_as_surviving.length})
-                            </h2>
-                        </div>
-                        <div className="divide-y divide-border rounded-md border border-border text-xs">
-                            {guest.merges_as_surviving.map((m) => (
-                                <div key={m.id} className="p-3 space-y-1">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <p className="font-medium text-foreground">
-                                            Merged source guest record #{m.source_guest_id}{' '}
-                                            {m.source_guest && `(${m.source_guest.first_name} ${m.source_guest.last_name})`}{' '}
-                                            — {m.reservations_moved_count} reservations transferred
-                                        </p>
-                                        <span className="text-muted-foreground">{formatDateTime(m.created_at)}</span>
-                                    </div>
-                                    <p className="text-muted-foreground">
-                                        Reason: <strong className="text-foreground">{m.reason}</strong>
-                                        {m.user && ` • Authorized by ${m.user.name}`}
-                                    </p>
-                                    {m.notes && (
-                                        <p className="italic text-muted-foreground bg-muted/20 p-2 rounded">
-                                            {m.notes}
-                                        </p>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
             </PageShell>
-
-            {/* Merge Confirmation Dialog */}
-            <Dialog open={mergeModalOpen} onOpenChange={setMergeModalOpen}>
-                <DialogContent className="sm:max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle className="font-serif text-lg text-brand-burgundy dark:text-brand-gold">
-                            Consolidate & Merge Guest Profiles
-                        </DialogTitle>
-                        <DialogDescription className="text-xs text-muted-foreground">
-                            Merge this guest record into a target surviving guest profile. All historical reservations, stay logs, folios, and payments will transfer to the surviving profile.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleMergeSubmit} className="space-y-4">
-                        {mergeErrors.merge && (
-                            <div className="flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">
-                                <AlertTriangle className="size-4 shrink-0" />
-                                <span>{mergeErrors.merge}</span>
-                            </div>
-                        )}
-
-                        <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs space-y-2">
-                            <div className="flex items-center justify-between">
-                                <span className="font-semibold text-muted-foreground">Source Profile (Will be merged):</span>
-                                <span className="font-mono font-bold">{guest.first_name} {guest.last_name} (GST-{guest.id.toString().padStart(5, '0')})</span>
-                            </div>
-                            <div className="flex items-center justify-between text-muted-foreground">
-                                <span>Reservations to transfer:</span>
-                                <span className="font-bold text-foreground">{totalReservationsCount} records</span>
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="target_guest_id">Surviving / Target Guest Profile</Label>
-                            {potentialDuplicates.length > 0 ? (
-                                <NativeSelect
-                                    id="target_guest_id"
-                                    value={selectedTargetGuestId}
-                                    onChange={(e) => setSelectedTargetGuestId(e.target.value)}
-                                    required
-                                >
-                                    <option value="">Select target surviving profile...</option>
-                                    {potentialDuplicates.map((dup) => (
-                                        <option key={dup.guest.id} value={dup.guest.id}>
-                                            {dup.guest.first_name} {dup.guest.last_name} (GST-{dup.guest.id.toString().padStart(5, '0')}) — {dup.guest.email || dup.guest.phone || 'No contact'}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            ) : (
-                                <Input
-                                    id="target_guest_id"
-                                    type="number"
-                                    placeholder="Enter target Guest ID..."
-                                    value={selectedTargetGuestId}
-                                    onChange={(e) => setSelectedTargetGuestId(e.target.value)}
-                                    required
-                                />
-                            )}
-                            {mergeErrors.target_guest_id && (
-                                <p className="text-xs text-destructive">{mergeErrors.target_guest_id}</p>
-                            )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="merge_reason">Reason for Merge</Label>
-                            <NativeSelect
-                                id="merge_reason"
-                                value={mergeReason}
-                                onChange={(e) => setMergeReason(e.target.value)}
-                                required
-                            >
-                                <option value="Duplicate profile cleanup">Duplicate profile cleanup</option>
-                                <option value="Same email / contact details">Same email / contact details</option>
-                                <option value="Guest request / identity verified">Guest request / identity verified</option>
-                                <option value="Front-desk duplicate resolution">Front-desk duplicate resolution</option>
-                                <option value="Other">Other</option>
-                            </NativeSelect>
-                            {mergeErrors.reason && (
-                                <p className="text-xs text-destructive">{mergeErrors.reason}</p>
-                            )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="merge_notes">Notes (Optional)</Label>
-                            <Input
-                                id="merge_notes"
-                                placeholder="Additional details or operational context..."
-                                value={mergeNotes}
-                                onChange={(e) => setMergeNotes(e.target.value)}
-                            />
-                            {mergeErrors.notes && (
-                                <p className="text-xs text-destructive">{mergeErrors.notes}</p>
-                            )}
-                        </div>
-
-                        <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-muted-foreground space-y-1">
-                            <p className="font-semibold text-amber-800 dark:text-amber-300">Safety & Integrity Guarantee:</p>
-                            <p>• Historical payments, folios, charges, and room transfers remain 100% intact.</p>
-                            <p>• The source record will be archived with an auditable pointer to the surviving profile.</p>
-                            <p>• Profiles with conflicting authenticated customer accounts are blocked from merging.</p>
-                        </div>
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setMergeModalOpen(false)}
-                                disabled={isMerging}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={isMerging || !selectedTargetGuestId}
-                                className="bg-brand-burgundy text-white hover:bg-brand-burgundy-hover"
-                            >
-                                {isMerging ? 'Merging Profiles...' : 'Confirm & Merge'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
 
             {/* Stay Details & Operational Notes Modal */}
             <Dialog open={stayDetailsModalOpen} onOpenChange={setStayDetailsModalOpen}>

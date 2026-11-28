@@ -258,8 +258,8 @@ test('protected application routes remain inaccessible until email is verified',
     // Mark verified
     $user->markEmailAsVerified();
 
-    // Now protected dashboard is accessible
-    $this->actingAs($user->fresh())->get(route('dashboard'))
+    // Now protected customer portal is accessible
+    $this->actingAs($user->fresh())->get(route('customer.dashboard'))
         ->assertOk();
 });
 

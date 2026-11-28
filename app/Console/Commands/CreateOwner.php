@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
 #[Signature('hotel:create-owner')]
-#[Description('Create a local development Super Admin account')]
+#[Description('Create a local development Administrator account')]
 class CreateOwner extends Command
 {
     /**
@@ -27,9 +27,9 @@ class CreateOwner extends Command
         }
 
         $input = [
-            'name' => $this->ask('Super Admin name'),
-            'email' => $this->ask('Super Admin email'),
-            'password' => $this->secret('Super Admin password'),
+            'name' => $this->ask('Administrator name'),
+            'email' => $this->ask('Administrator email'),
+            'password' => $this->secret('Administrator password'),
         ];
 
         $validator = Validator::make($input, [
@@ -50,10 +50,10 @@ class CreateOwner extends Command
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
-            'role' => UserRole::SuperAdmin,
+            'role' => UserRole::Administrator,
         ]);
 
-        $this->info('Super Admin account created successfully.');
+        $this->info('Administrator account created successfully.');
 
         return self::SUCCESS;
     }

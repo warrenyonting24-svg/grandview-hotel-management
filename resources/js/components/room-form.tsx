@@ -10,9 +10,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Room, RoomStatus, RoomType } from '@/types';
 
+export type RoomTypeModelOption = {
+    id: number;
+    name: string;
+    slug: string;
+    base_price?: number | string;
+    max_occupancy?: number;
+};
+
 type Props = {
-    room?: Room;
+    room?: Room & { room_type_id?: number | null };
     roomTypes: RoomTypeOption[];
+    roomTypeModels?: RoomTypeModelOption[];
     statuses: RoomStatusOption[];
 };
 
@@ -24,7 +33,7 @@ const labelize = (value: string) =>
         .replace(/[-_]/g, ' ')
         .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export default function RoomForm({ room, roomTypes, statuses }: Props) {
+export default function RoomForm({ room, roomTypes, roomTypeModels = [], statuses }: Props) {
     const isEditing = room !== undefined;
     const [imagePreview, setImagePreview] = useState<string | null>(
         room?.image_url ?? null,
@@ -67,23 +76,43 @@ export default function RoomForm({ room, roomTypes, statuses }: Props) {
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="room_type">Room type</Label>
-                            <select
-                                id="room_type"
-                                name="room_type"
-                                defaultValue={
-                                    room?.room_type ?? roomTypes[0]?.value
-                                }
-                                className="hms-select"
-                                required
-                            >
-                                {roomTypes.map((type) => (
-                                    <option key={type.value} value={type.value}>
-                                        {type.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError message={errors.room_type} />
+                            <Label htmlFor={roomTypeModels.length > 0 ? 'room_type_id' : 'room_type'}>Room type</Label>
+                            {roomTypeModels.length > 0 ? (
+                                <select
+                                    id="room_type_id"
+                                    name="room_type_id"
+                                    defaultValue={
+                                        room?.room_type_id ??
+                                        roomTypeModels.find((t) => t.slug === room?.room_type)?.id ??
+                                        roomTypeModels[0]?.id
+                                    }
+                                    className="hms-select"
+                                    required
+                                >
+                                    {roomTypeModels.map((type) => (
+                                        <option key={type.id} value={type.id}>
+                                            {type.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : (
+                                <select
+                                    id="room_type"
+                                    name="room_type"
+                                    defaultValue={
+                                        room?.room_type ?? roomTypes[0]?.value
+                                    }
+                                    className="hms-select"
+                                    required
+                                >
+                                    {roomTypes.map((type) => (
+                                        <option key={type.value} value={type.value}>
+                                            {type.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                            <InputError message={errors.room_type_id || errors.room_type} />
                         </div>
 
                         <div className="grid gap-2">

@@ -3,13 +3,7 @@
 namespace App\Services;
 
 use App\Models\Guest;
-use App\Models\GuestMerge;
-use App\Models\Reservation;
-use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class GuestService
 {
@@ -245,105 +239,5 @@ class GuestService
         }
 
         return $results;
-    }
-
-    /**
-     * Safely merge a source guest into a surviving guest.
-     *
-     * @throws ValidationException
-     */
-    public function merge(
-        Guest $sourceGuest,
-        Guest $survivingGuest,
-        User $staffUser,
-        string $reason,
-        ?string $notes = null
-    ): GuestMerge {
-        if ($sourceGuest->id === $survivingGuest->id) {
-            throw ValidationException::withMessages([
-                'merge' => 'Source guest and surviving guest cannot be the same record.',
-                'source_guest_id' => 'Source guest and surviving guest cannot be the same record.',
-            ]);
-        }
-
-        if ($sourceGuest->merged_into_guest_id !== null) {
-            throw ValidationException::withMessages([
-                'merge' => 'The source guest record has already been merged into another profile.',
-                'source_guest_id' => 'The source guest record has already been merged into another profile.',
-            ]);
-        }
-
-        if ($survivingGuest->merged_into_guest_id !== null) {
-            throw ValidationException::withMessages([
-                'merge' => 'The surviving guest record has already been merged into another profile.',
-                'source_guest_id' => 'The surviving guest record has already been merged into another profile.',
-            ]);
-        }
-
-        // Account safety check: verify authenticated customer account linkage
-        $sourceCustomerIds = $sourceGuest->reservations()
-            ->whereNotNull('customer_id')
-            ->pluck('customer_id')
-            ->unique()
-            ->values();
-
-        $survivingCustomerIds = $survivingGuest->reservations()
-            ->whereNotNull('customer_id')
-            ->pluck('customer_id')
-            ->unique()
-            ->values();
-
-        if ($sourceCustomerIds->isNotEmpty() && $survivingCustomerIds->isNotEmpty()) {
-            $diff = $sourceCustomerIds->diff($survivingCustomerIds);
-            if ($diff->isNotEmpty() || $sourceCustomerIds->count() > 1 || $survivingCustomerIds->count() > 1) {
-                throw ValidationException::withMessages([
-                    'merge' => 'Cannot merge guest records belonging to two different authenticated customer accounts. Customer account resolution is required.',
-                    'source_guest_id' => 'Cannot merge guest records belonging to two different authenticated customer accounts. Customer account resolution is required.',
-                ]);
-            }
-        }
-
-        return DB::transaction(function () use ($sourceGuest, $survivingGuest, $staffUser, $reason, $notes): GuestMerge {
-            // Lock records in ascending ID order to prevent deadlocks
-            $firstId = min($sourceGuest->id, $survivingGuest->id);
-            $secondId = max($sourceGuest->id, $survivingGuest->id);
-
-            $first = Guest::query()->whereKey($firstId)->lockForUpdate()->firstOrFail();
-            $second = Guest::query()->whereKey($secondId)->lockForUpdate()->firstOrFail();
-
-            $lockedSource = $sourceGuest->id === $firstId ? $first : $second;
-            $lockedSurviving = $survivingGuest->id === $firstId ? $first : $second;
-
-            // Re-check after lock
-            if ($lockedSource->merged_into_guest_id !== null || $lockedSurviving->merged_into_guest_id !== null) {
-                throw ValidationException::withMessages([
-                    'merge' => 'A guest record was merged concurrently.',
-                    'source_guest_id' => 'A guest record was merged concurrently.',
-                ]);
-            }
-
-            // Migrate all reservations
-            $movedCount = Reservation::query()
-                ->where('guest_id', $lockedSource->id)
-                ->lockForUpdate()
-                ->update(['guest_id' => $lockedSurviving->id]);
-
-            // Mark source guest as merged and inactive
-            $lockedSource->update([
-                'merged_into_guest_id' => $lockedSurviving->id,
-                'merged_at' => Carbon::now(),
-                'is_active' => false,
-            ]);
-
-            // Create merge audit record
-            return GuestMerge::create([
-                'source_guest_id' => $lockedSource->id,
-                'surviving_guest_id' => $lockedSurviving->id,
-                'user_id' => $staffUser->id,
-                'reason' => $reason,
-                'notes' => $notes,
-                'reservations_moved_count' => $movedCount,
-            ]);
-        });
     }
 }

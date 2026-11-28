@@ -5,7 +5,7 @@ use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:super_admin,manager,front_desk,housekeeping,finance,admin,customer'])->group(function () {
+Route::middleware(['auth', 'role:administrator,reservation_staff,customer'])->group(function () {
     Route::redirect('profile', '/settings/profile');
     Route::redirect('settings', '/settings/profile');
 
@@ -22,7 +22,7 @@ Route::middleware(['auth', 'role:super_admin,manager,front_desk,housekeeping,fin
         ->name('user-password.update');
 });
 
-Route::middleware(['auth', 'verified', 'role:super_admin,manager,front_desk,housekeeping,finance,admin,customer'])->group(function () {
+Route::middleware(['auth', 'verified', 'role:administrator,reservation_staff,customer'])->group(function () {
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])

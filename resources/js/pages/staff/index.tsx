@@ -177,7 +177,7 @@ export default function StaffIndex({
         if (!canUpdate && !isSuperAdmin) {
             return false;
         }
-        if (member.role === 'super_admin' && !isSuperAdmin) {
+        if (member.role === 'super_admin' && auth.user.id !== member.id) {
             return false;
         }
         return auth.user.id !== member.id;
@@ -187,7 +187,7 @@ export default function StaffIndex({
         if (!canDisable && !isSuperAdmin) {
             return false;
         }
-        if (member.role === 'super_admin' && !isSuperAdmin) {
+        if (member.role === 'super_admin') {
             return false;
         }
         return auth.user.id !== member.id;
@@ -197,7 +197,7 @@ export default function StaffIndex({
         if (!canDelete && !isSuperAdmin) {
             return false;
         }
-        if (member.role === 'super_admin' && !isSuperAdmin) {
+        if (member.role === 'super_admin') {
             return false;
         }
         return auth.user.id !== member.id;

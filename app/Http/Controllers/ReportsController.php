@@ -71,16 +71,14 @@ class ReportsController extends Controller
             'total' => (clone $reservationsQuery)->count(),
             'confirmed' => (clone $reservationsQuery)->where('status', ReservationStatus::Confirmed)->count(),
             'pending' => (clone $reservationsQuery)->where('status', ReservationStatus::Pending)->count(),
-            'checked_in' => (clone $reservationsQuery)->where('status', ReservationStatus::CheckedIn)->count(),
-            'checked_out' => (clone $reservationsQuery)->where('status', ReservationStatus::CheckedOut)->count(),
+            'completed' => (clone $reservationsQuery)->where('status', ReservationStatus::Completed)->count(),
             'cancelled' => (clone $reservationsQuery)->where('status', ReservationStatus::Cancelled)->count(),
         ];
 
-        // Backward-Compatible Room Summary
+        // Room Summary
         $totalRooms = Room::count();
         $totalActiveRooms = Room::where('is_active', true)->count();
         $availableRooms = Room::where('is_active', true)->where('status', RoomStatus::Available)->count();
-        $occupiedRooms = Room::where('is_active', true)->where('status', RoomStatus::Occupied)->count();
         $maintenanceRooms = Room::where('is_active', true)->where('status', RoomStatus::Maintenance)->count();
         $inactiveRooms = Room::where('is_active', false)->count();
 
@@ -88,7 +86,7 @@ class ReportsController extends Controller
             'total' => $totalRooms,
             'total_active' => $totalActiveRooms,
             'available' => $availableRooms,
-            'occupied' => $occupiedRooms,
+            'occupied' => 0,
             'maintenance' => $maintenanceRooms,
             'inactive' => $inactiveRooms,
         ];
@@ -105,7 +103,7 @@ class ReportsController extends Controller
             $totalPaymentsAmount = (float) (clone $paymentsQuery)->sum('amount');
             $paidAmount = (float) (clone $paymentsQuery)->where('status', PaymentStatus::Paid)->sum('amount');
             $refundedAmount = (float) (clone $paymentsQuery)->where('status', PaymentStatus::Refunded)->sum('amount');
-            $voidedAmount = (float) (clone $paymentsQuery)->where('status', PaymentStatus::Voided)->sum('amount');
+            $voidedAmount = (float) (clone $paymentsQuery)->where('status', PaymentStatus::Rejected)->sum('amount');
             $netRevenue = max(0.0, round($paidAmount - $refundedAmount, 2));
 
             $financialSummary = [

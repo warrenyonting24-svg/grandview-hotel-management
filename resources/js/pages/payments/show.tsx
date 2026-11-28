@@ -199,7 +199,7 @@ export default function ShowPayment({
     return (
         <>
             <Head title={`Payment ${payment.payment_number} — Grandview Hotel & Suites`} />
-            <PageShell className="max-w-6xl space-y-6">
+            <PageShell className="space-y-6">
                 {/* Header */}
                 <Heading
                     eyebrow="FINANCIAL AUDIT"

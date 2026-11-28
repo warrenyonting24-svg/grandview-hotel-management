@@ -74,8 +74,17 @@ const formatCurrency = (val: string | number) => {
     return `₱${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
-const titleize = (val: string) =>
-    val.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const roomTypeSlug = (val: unknown): string => {
+    if (typeof val === 'string') return val;
+    if (val && typeof val === 'object') {
+        const obj = val as { slug?: string; name?: string };
+        return obj.slug ?? obj.name ?? '';
+    }
+    return '';
+};
+
+const titleize = (val: unknown) =>
+    roomTypeSlug(val).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export default function Welcome({ rooms = [] }: Props) {
     const { auth } = usePage().props;
@@ -93,20 +102,33 @@ export default function Welcome({ rooms = [] }: Props) {
 
     const handleCheckAvailability = (e: React.FormEvent) => {
         e.preventDefault();
-        const queryParams: Record<string, string> = {
-            check_in_date: checkInDate,
-            check_out_date: checkOutDate,
-            adults: adults,
-        };
-        const url = bookingCreate.url({ query: queryParams });
-        router.visit(url);
+        if (auth.user?.role === 'customer') {
+            const url = bookingCreate.url({
+                query: {
+                    check_in_date: checkInDate,
+                    check_out_date: checkOutDate,
+                    adults: adults,
+                },
+            });
+            router.visit(url);
+
+            return;
+        }
+
+        router.visit('/availability', {
+            data: {
+                check_in_date: checkInDate,
+                check_out_date: checkOutDate,
+                guests: adults,
+            },
+        });
     };
 
     const closeMenu = () => setMenuOpen(false);
 
     // Filter displayed rooms if user selected a filter
     const displayedRooms = roomTypeFilter
-        ? rooms.filter((r) => r.room_type.toLowerCase() === roomTypeFilter.toLowerCase())
+        ? rooms.filter((r) => roomTypeSlug(r.room_type).toLowerCase() === roomTypeFilter.toLowerCase())
         : rooms;
 
     return (
@@ -168,7 +190,9 @@ export default function Welcome({ rooms = [] }: Props) {
                                     size="sm"
                                     className="rounded-full bg-[#0F1C2E] px-5 text-white hover:bg-[#16273D] dark:bg-[#16273D] dark:hover:bg-[#1E3452] shadow-xs cursor-pointer"
                                 >
-                                    <Link href={dashboard()}>Dashboard</Link>
+                                    <Link href={auth.user.role === 'customer' ? '/account' : dashboard()}>
+                                        {auth.user.role === 'customer' ? 'My Account' : 'Dashboard'}
+                                    </Link>
                                 </Button>
                             ) : (
                                 <>
@@ -543,7 +567,7 @@ export default function Welcome({ rooms = [] }: Props) {
                                                     <div className="flex items-start justify-between gap-3">
                                                         <div>
                                                             <h3 className="font-serif text-xl font-medium text-[#0F1C2E] dark:text-[#F8F5EF] group-hover:text-[#7D1838] dark:group-hover:text-[#C8A96B] transition-colors">
-                                                                {room.room_type.toLowerCase() === 'suite'
+                                                                {roomTypeSlug(room.room_type).toLowerCase() === 'suite'
                                                                     ? `${titleize(room.room_type)} Suite`
                                                                     : `${titleize(room.room_type)} Room`}
                                                             </h3>

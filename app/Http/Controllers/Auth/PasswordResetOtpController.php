@@ -64,7 +64,7 @@ class PasswordResetOtpController extends Controller
             if ($request->wantsJson()) {
                 return response()->json([
                     'message' => $result['message'],
-                    'seconds_remaining' => $result['seconds_remaining'],
+                    'seconds_remaining' => $result['seconds_remaining'] ?? 0,
                 ], 429);
             }
 
@@ -145,34 +145,38 @@ class PasswordResetOtpController extends Controller
         $result = $this->otpService->verifyOtp($email, $code, $request->ip());
 
         if (! $result['success']) {
+            $errorMessage = $result['error'] ?? 'Invalid or expired verification code.';
+
             if ($request->wantsJson()) {
                 return response()->json([
-                    'message' => $result['error'],
+                    'message' => $errorMessage,
                 ], 422);
             }
 
             return back()->withErrors([
-                'code' => $result['error'],
+                'code' => $errorMessage,
             ]);
         }
 
         RateLimiter::clear($throttleKey);
 
+        $resetToken = $result['reset_token'] ?? '';
+
         // Store verified reset token in session
         $request->session()->put('password_reset_email', $email);
-        $request->session()->put('password_reset_token', $result['reset_token']);
+        $request->session()->put('password_reset_token', $resetToken);
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'email' => $email,
-                'token' => $result['reset_token'],
+                'token' => $resetToken,
             ]);
         }
 
         return redirect()->route('password.reset', [
             'email' => $email,
-            'token' => $result['reset_token'],
+            'token' => $resetToken,
         ])->with('status', 'Verification code confirmed. You may now create your new password.');
     }
 
@@ -206,7 +210,7 @@ class PasswordResetOtpController extends Controller
             if ($request->wantsJson()) {
                 return response()->json([
                     'message' => $result['message'],
-                    'seconds_remaining' => $result['seconds_remaining'],
+                    'seconds_remaining' => $result['seconds_remaining'] ?? 0,
                 ], 429);
             }
 
@@ -262,28 +266,32 @@ class PasswordResetOtpController extends Controller
         $result = $this->otpService->resetPassword($email, $token, $newPassword);
 
         if (! $result['success']) {
+            $errorMessage = $result['error'] ?? 'Unable to reset password.';
+
             if ($request->wantsJson()) {
                 return response()->json([
-                    'message' => $result['error'],
+                    'message' => $errorMessage,
                 ], 422);
             }
 
             return back()->withErrors([
-                'password' => $result['error'],
+                'password' => $errorMessage,
             ]);
         }
 
         // Clean up session tokens
         $request->session()->forget(['password_reset_email', 'password_reset_token']);
 
+        $successMessage = $result['message'] ?? 'Your password has been reset successfully.';
+
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => $result['message'],
+                'message' => $successMessage,
             ]);
         }
 
         return redirect()->route('login')
-            ->with('status', $result['message']);
+            ->with('status', $successMessage);
     }
 }

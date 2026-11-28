@@ -167,7 +167,7 @@ export default function Dashboard(props: Props) {
         return (
             <>
                 <Head title="Guest Portal · Grandview Hotel & Suites" />
-                <PageShell className="max-w-6xl space-y-6">
+                <PageShell className="space-y-6">
                     {/* Hero Section */}
                     <header
                         role="banner"
@@ -671,7 +671,7 @@ export default function Dashboard(props: Props) {
                                         </Link>
                                     </Button>
                                     <Button asChild variant="outline" size="lg" className="border-border">
-                                        <Link href={roomsIndex.url()}>
+                                        <Link href="/rooms">
                                             Explore Rooms &amp; Suites
                                         </Link>
                                     </Button>
@@ -698,7 +698,7 @@ export default function Dashboard(props: Props) {
                                         size="sm"
                                         className="text-xs text-brand-burgundy dark:text-[#E2C78E]"
                                     >
-                                        <Link href={roomsIndex.url()}>
+                                        <Link href="/rooms">
                                             View all rooms{' '}
                                             <ArrowRight className="ml-1 size-3.5" aria-hidden="true" />
                                         </Link>

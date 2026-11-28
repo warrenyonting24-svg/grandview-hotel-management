@@ -4,25 +4,20 @@ namespace App\Http\Requests;
 
 use App\GuestIdType;
 use App\PaymentMethod;
-use App\UserRole;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreCustomerBookingRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    public const MAX_PROOF_KILOBYTES = 5120;
+
     public function authorize(): bool
     {
-        return $this->user()?->role === UserRole::Customer;
+        return $this->user() !== null;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
+     * @return array<string, mixed>
      */
     public function rules(): array
     {
@@ -45,12 +40,17 @@ class StoreCustomerBookingRequest extends FormRequest
             'guest_notes' => ['nullable', 'string', 'max:2000'],
             'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
             'reference_number' => [
+                Rule::requiredIf(fn () => in_array($this->input('payment_method'), [
+                    PaymentMethod::BankTransfer->value,
+                    PaymentMethod::GCash->value,
+                    PaymentMethod::Card->value,
+                ], true)),
                 'nullable',
-                Rule::requiredIf(fn () => in_array($this->input('payment_method'), ['bank_transfer', 'gcash'], true)),
                 'string',
                 'max:100',
             ],
             'payment_notes' => ['nullable', 'string', 'max:500'],
+            'proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:'.self::MAX_PROOF_KILOBYTES],
             'special_requests' => ['nullable', 'string', 'max:2000'],
         ];
     }

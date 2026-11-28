@@ -6,6 +6,7 @@ use App\Http\Requests\StoreStaffRequest;
 use App\Http\Requests\UpdateStaffRequest;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\PermissionRegistry;
 use App\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,10 @@ use Inertia\Response;
 
 class StaffController extends Controller
 {
+    public function __construct(
+        protected PermissionRegistry $permissionRegistry,
+    ) {}
+
     public function index(Request $request): Response
     {
         abort_unless($request->user()->can('staff.view') || $request->user()->can('users.view'), 403);
@@ -43,15 +48,10 @@ class StaffController extends Controller
                 $query->where('is_active', $filters['status'] === 'active');
             })
             ->orderByRaw("CASE role
-                WHEN 'super_admin' THEN 1
-                WHEN 'manager' THEN 2
-                WHEN 'front_desk' THEN 3
-                WHEN 'housekeeping' THEN 4
-                WHEN 'finance' THEN 5
-                WHEN 'reservations' THEN 6
-                WHEN 'admin' THEN 7
-                WHEN 'customer' THEN 8
-                ELSE 9 END")
+                WHEN 'administrator' THEN 1
+                WHEN 'reservation_staff' THEN 2
+                WHEN 'customer' THEN 3
+                ELSE 4 END")
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString()
@@ -161,7 +161,7 @@ class StaffController extends Controller
         abort_unless($request->user()->can('staff.update') || $request->user()->can('users.edit'), 403);
 
         abort_if(
-            ! $request->user()->isSuperAdmin() && $user->isSuperAdmin(),
+            $user->isAdministrator() && ! $request->user()->isAdministrator(),
             403,
             'You are not authorised to edit this account.',
         );
@@ -182,7 +182,7 @@ class StaffController extends Controller
         abort_unless($request->user()->can('staff.update') || $request->user()->can('users.edit'), 403);
 
         abort_if(
-            ! $request->user()->isSuperAdmin() && $user->isSuperAdmin(),
+            $user->isAdministrator() && ! $request->user()->isAdministrator(),
             403,
             'You are not authorised to edit this account.',
         );
@@ -237,19 +237,14 @@ class StaffController extends Controller
             'You cannot delete your own account.',
         );
 
-        abort_if(
-            ! $actor->isSuperAdmin() && $user->isSuperAdmin(),
-            403,
-            'You are not authorised to delete this account.',
-        );
+        if ($user->isAdministrator() && $user->is_active) {
+            $activeAdminCount = User::where('role', UserRole::Administrator)
+                ->where('is_active', true)
+                ->count();
 
-        if ($user->isSuperAdmin()) {
-            $superAdminCount = User::where('role', UserRole::SuperAdmin)->count();
-            abort_if(
-                $superAdminCount <= 1,
-                422,
-                'Cannot delete the only remaining super admin account.',
-            );
+            if ($activeAdminCount <= 1) {
+                abort(422, 'Cannot delete the only remaining active administrator account.');
+            }
         }
 
         $oldData = [
@@ -287,28 +282,28 @@ class StaffController extends Controller
 
         abort_unless($actor->can('staff.disable'), 403);
 
-        abort_if(
-            ! $actor->isSuperAdmin() && $user->isSuperAdmin(),
-            403,
-            'You are not authorised to change this account status.',
-        );
-
-        if ($user->isSuperAdmin() && $user->is_active) {
-            $activeSuperAdminCount = User::where('role', UserRole::SuperAdmin)
+        if ($user->isAdministrator() && $user->is_active) {
+            $activeAdminCount = User::where('role', UserRole::Administrator)
                 ->where('is_active', true)
                 ->count();
 
-            if ($activeSuperAdminCount <= 1) {
+            if ($activeAdminCount <= 1) {
                 Inertia::flash('toast', [
                     'type' => 'error',
-                    'message' => __('Cannot deactivate the only remaining active super admin account.'),
+                    'message' => __('Cannot deactivate the only remaining active administrator account.'),
                 ]);
 
                 return back()->withErrors([
-                    'status' => 'Cannot deactivate the only remaining active super admin account.',
+                    'status' => 'Cannot deactivate the only remaining active administrator account.',
                 ]);
             }
         }
+
+        abort_if(
+            $user->id === $actor->id,
+            422,
+            'You cannot change the status of your own account.',
+        );
 
         $oldStatus = $user->is_active;
         $user->update(['is_active' => ! $user->is_active]);
@@ -357,14 +352,10 @@ class StaffController extends Controller
      */
     private function allowedRoles(User $actor): array
     {
-        $roles = $actor->isSuperAdmin()
+        $roles = $actor->isAdministrator()
             ? UserRole::activeCases()
             : [
-                UserRole::Manager,
-                UserRole::FrontDesk,
-                UserRole::Housekeeping,
-                UserRole::Finance,
-                UserRole::Admin,
+                UserRole::ReservationStaff,
                 UserRole::Customer,
             ];
 
@@ -381,96 +372,6 @@ class StaffController extends Controller
      */
     private function groupedPermissions(): array
     {
-        return [
-            'Reservations' => [
-                'reservations.view' => 'View Reservations',
-                'reservations.create' => 'Create Reservations',
-                'reservations.update' => 'Update Reservations',
-                'reservations.cancel' => 'Cancel Reservations',
-                'reservations.confirm' => 'Confirm Reservations',
-                'manage reservations' => 'Manage Reservations',
-            ],
-            'Guests' => [
-                'guests.view' => 'View Guests',
-                'guests.create' => 'Create Guests',
-                'guests.update' => 'Update Guests',
-                'guests.update_stay_details' => 'Update Stay Details & Notes',
-                'guests.merge' => 'Merge Guests',
-                'manage guests' => 'Manage Guests',
-            ],
-            'Front Desk Operations' => [
-                'checkin.perform' => 'Perform Check-In',
-                'checkout.perform' => 'Perform Check-Out',
-                'room_move.perform' => 'Perform Room Move',
-                'no_show.perform' => 'Mark Reservation No-Show',
-                'manage check-ins' => 'Manage Check-Ins',
-                'manage check-outs' => 'Manage Check-Outs',
-            ],
-            'Rooms' => [
-                'rooms.view' => 'View Rooms Inventory',
-                'rooms.create' => 'Create Rooms',
-                'rooms.update' => 'Update Rooms',
-                'rooms.status_update' => 'Change Room Status',
-                'manage rooms' => 'Manage Rooms',
-            ],
-            'Housekeeping' => [
-                'housekeeping.view' => 'View Housekeeping Rack',
-                'housekeeping.status_update' => 'Update Cleaning Status',
-            ],
-            'Folio and Billing' => [
-                'folio.view' => 'View Guest Folios',
-                'folio.charge' => 'Post Folio Charges',
-            ],
-            'Payments' => [
-                'payment.view' => 'View Payments',
-                'payment.create' => 'Record Payments',
-                'payment.verify' => 'Verify Payments',
-                'payment.refund' => 'Process Refunds',
-                'payment.refund_high_value' => 'Approve High-Value Refunds',
-                'cash.reconcile' => 'Cash Reconciliation & Shift Closing',
-                'manage payments' => 'Manage Payments',
-            ],
-            'Reports' => [
-                'reports.view' => 'View Reports',
-                'reports.financial' => 'View Financial Reports',
-                'reports.operational' => 'View Operational Reports',
-                'reports.export' => 'Export Financial Reports',
-                'view reports' => 'View System Reports',
-            ],
-            'Night Audit' => [
-                'night_audit.view' => 'View Night Audit Runs',
-                'night_audit.run' => 'Execute Night Audit',
-            ],
-            'Documents' => [
-                'documents.view' => 'View Registration Cards & Invoices',
-                'documents.print' => 'Print Receipts & Cards',
-            ],
-            'Staff and User Management' => [
-                'staff.view' => 'View Users/Staff',
-                'staff.create' => 'Create Users/Staff',
-                'staff.update' => 'Edit Users/Staff',
-                'staff.delete' => 'Delete Users/Staff',
-                'staff.disable' => 'Disable/Reactivate Users',
-                'users.view' => 'View Users (CRUD)',
-                'users.create' => 'Create Users (CRUD)',
-                'users.edit' => 'Edit Users (CRUD)',
-                'users.delete' => 'Delete Users (CRUD)',
-                'manage staff' => 'Manage Staff Operations',
-            ],
-            'Roles and Access Control' => [
-                'roles.view' => 'View Roles',
-                'roles.create' => 'Create Roles',
-                'roles.update' => 'Edit Roles',
-                'roles.delete' => 'Delete Roles',
-                'permissions.view' => 'View Permissions',
-                'permissions.assign' => 'Assign Direct Permissions',
-            ],
-            'Dashboard & Core' => [
-                'view dashboard' => 'Access Staff Dashboard',
-                'settings.view' => 'View System Settings',
-                'settings.update' => 'Update System Settings',
-                'manage settings' => 'Manage System Settings',
-            ],
-        ];
+        return $this->permissionRegistry->getGroupedPermissions();
     }
 }

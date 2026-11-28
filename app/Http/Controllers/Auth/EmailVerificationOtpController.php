@@ -96,14 +96,16 @@ class EmailVerificationOtpController extends Controller
         $result = $this->otpService->verifyOtp($user, (string) $request->input('code'), $request->ip());
 
         if (! $result['success']) {
+            $errorMessage = $result['error'] ?? 'Invalid or expired verification code.';
+
             if ($request->wantsJson()) {
                 return response()->json([
-                    'message' => $result['error'],
+                    'message' => $errorMessage,
                 ], 422);
             }
 
             return back()->withErrors([
-                'code' => $result['error'],
+                'code' => $errorMessage,
             ]);
         }
 
@@ -177,7 +179,7 @@ class EmailVerificationOtpController extends Controller
             if ($request->wantsJson()) {
                 return response()->json([
                     'message' => $result['message'],
-                    'seconds_remaining' => $result['seconds_remaining'],
+                    'seconds_remaining' => $result['seconds_remaining'] ?? 0,
                 ], 429);
             }
 

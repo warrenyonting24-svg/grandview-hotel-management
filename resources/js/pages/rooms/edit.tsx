@@ -4,18 +4,20 @@ import Heading from '@/components/heading';
 import RoomForm, {
     roomStatusOptions,
     roomTypeOptions,
+    type RoomTypeModelOption,
 } from '@/components/room-form';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
 import type { Room, RoomStatus, RoomType } from '@/types';
 
 type Props = {
-    room: Room;
+    room: Room & { room_type_id?: number | null };
     roomTypes: RoomType[];
+    roomTypeModels?: RoomTypeModelOption[];
     statuses: RoomStatus[];
 };
 
-export default function EditRoom({ room, roomTypes, statuses }: Props) {
+export default function EditRoom({ room, roomTypes, roomTypeModels = [], statuses }: Props) {
     return (
         <>
             <Head title={`Edit room ${room.room_number}`} />
@@ -34,6 +36,7 @@ export default function EditRoom({ room, roomTypes, statuses }: Props) {
                     <RoomForm
                         room={room}
                         roomTypes={roomTypeOptions(roomTypes)}
+                        roomTypeModels={roomTypeModels}
                         statuses={roomStatusOptions(statuses)}
                     />
                 </div>

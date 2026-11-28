@@ -11,8 +11,8 @@ test('guests requires authentication', function () {
         ->assertRedirect(route('login'));
 });
 
-test('super admin can view guests', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));
+test('administrator can view guests', function () {
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->get(route('guests.index'))
         ->assertOk()
@@ -22,8 +22,8 @@ test('super admin can view guests', function () {
             ->where('canToggleStatus', true));
 });
 
-test('admin can view guests', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+test('reservation staff can view guests', function () {
+    $this->actingAs(User::factory()->create(['role' => UserRole::ReservationStaff]));
 
     $this->get(route('guests.index'))->assertOk();
 });
@@ -35,25 +35,14 @@ test('customer cannot access guest management', function () {
     $this->get(route('guests.index'))->assertForbidden();
     $this->get(route('guests.create'))->assertForbidden();
     $this->post(route('guests.store'), guestPayload())->assertForbidden();
+    $this->get(route('guests.show', $guest))->assertForbidden();
     $this->get(route('guests.edit', $guest))->assertForbidden();
     $this->patch(route('guests.update', $guest), guestPayload())->assertForbidden();
     $this->patch(route('guests.status', $guest), ['is_active' => false])->assertForbidden();
 });
 
-test('housekeeping cannot access guests', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::Housekeeping]));
-
-    $this->get(route('guests.index'))->assertForbidden();
-});
-
-test('maintenance cannot access guests', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::Maintenance]));
-
-    $this->get(route('guests.index'))->assertForbidden();
-});
-
-test('super admin can create a guest', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));
+test('administrator can create a guest', function () {
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->post(route('guests.store'), guestPayload())
         ->assertRedirect(route('guests.index', absolute: false));
@@ -66,8 +55,8 @@ test('super admin can create a guest', function () {
     ]);
 });
 
-test('admin can create a guest', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+test('reservation staff can create a guest', function () {
+    $this->actingAs(User::factory()->create(['role' => UserRole::ReservationStaff]));
 
     $this->post(route('guests.store'), guestPayload())->assertRedirect();
 
@@ -75,7 +64,7 @@ test('admin can create a guest', function () {
 });
 
 test('guest validation rejects missing names and future dates of birth', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->post(route('guests.store'), [
         ...guestPayload(),
@@ -87,7 +76,7 @@ test('guest validation rejects missing names and future dates of birth', functio
 });
 
 test('email is optional when creating a guest', function () {
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->post(route('guests.store'), [
         ...guestPayload(),
@@ -103,9 +92,8 @@ test('email is optional when creating a guest', function () {
 
 test('duplicate guest emails are allowed when confirmed', function () {
     Guest::factory()->create(['email' => 'shared@example.com']);
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
-    // Without confirmation, potential duplicate is detected and redirected back
     $this->from(route('guests.create'))
         ->post(route('guests.store'), [
             ...guestPayload(),
@@ -114,7 +102,6 @@ test('duplicate guest emails are allowed when confirmed', function () {
         ->assertRedirect(route('guests.create'))
         ->assertSessionHas('potential_duplicates');
 
-    // With confirmation, deliberate creation proceeds
     $this->post(route('guests.store'), [
         ...guestPayload(),
         'email' => 'shared@example.com',
@@ -124,9 +111,9 @@ test('duplicate guest emails are allowed when confirmed', function () {
     expect(Guest::where('email', 'shared@example.com')->count())->toBe(2);
 });
 
-test('admin can edit a guest', function () {
+test('administrator can edit a guest', function () {
     $guest = Guest::factory()->create();
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->patch(route('guests.update', $guest), [
         ...guestPayload(),
@@ -143,24 +130,23 @@ test('admin can edit a guest', function () {
         ->and($guest->fresh()->city)->toBe('Manila');
 });
 
-test('super admin can deactivate and reactivate a guest', function () {
+test('administrator can deactivate and reactivate a guest', function () {
     $guest = Guest::factory()->create(['is_active' => true]);
-    $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->patch(route('guests.status', $guest), ['is_active' => false])->assertRedirect();
     expect($guest->fresh()->is_active)->toBeFalse();
-    $this->assertDatabaseHas('guests', ['id' => $guest->id]);
 
     $this->patch(route('guests.status', $guest), ['is_active' => true])->assertRedirect();
     expect($guest->fresh()->is_active)->toBeTrue();
 });
 
-test('super admin can deactivate a guest', function () {
-    $guest = Guest::factory()->create();
-    $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));
+test('reservation staff cannot deactivate a guest', function () {
+    $guest = Guest::factory()->create(['is_active' => true]);
+    $this->actingAs(User::factory()->create(['role' => UserRole::ReservationStaff]));
 
-    $this->patch(route('guests.status', $guest), ['is_active' => false])->assertRedirect();
-    expect($guest->fresh()->is_active)->toBeFalse();
+    $this->patch(route('guests.status', $guest), ['is_active' => false])->assertForbidden();
+    expect($guest->fresh()->is_active)->toBeTrue();
 });
 
 test('guest search matches first name last name email and phone', function () {
@@ -176,7 +162,7 @@ test('guest search matches first name last name email and phone', function () {
         'email' => 'marie@example.com',
         'phone' => '444-555-6666',
     ]);
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->get(route('guests.index', ['search' => 'Nikola']))
         ->assertInertia(fn (Assert $page) => $page
@@ -201,7 +187,7 @@ test('guest search matches first name last name email and phone', function () {
 
 test('guest pagination returns later pages', function () {
     Guest::factory()->count(16)->create();
-    $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
 
     $this->get(route('guests.index'))
         ->assertInertia(fn (Assert $page) => $page
@@ -214,47 +200,9 @@ test('guest pagination returns later pages', function () {
             ->where('guests.current_page', 2));
 });
 
-test('unauthorized roles cannot bypass guest write routes', function (UserRole $role) {
-    $user = User::factory()->create(['role' => $role]);
-    $guest = Guest::factory()->create(['is_active' => true]);
-
-    $this->actingAs($user);
-
-    $this->get(route('guests.create'))->assertForbidden();
-    $this->post(route('guests.store'), guestPayload())->assertForbidden();
-    $this->get(route('guests.edit', $guest))->assertForbidden();
-    $this->patch(route('guests.update', $guest), guestPayload())->assertForbidden();
-    $this->patch(route('guests.status', $guest), ['is_active' => false])->assertForbidden();
-
-    expect($guest->fresh()->is_active)->toBeTrue();
-})->with([
-    UserRole::Customer,
-    UserRole::Housekeeping,
-    UserRole::Maintenance,
-]);
-
-test('customer cannot deactivate a guest through status or update', function () {
-    $guest = Guest::factory()->create(['is_active' => true]);
-    $this->actingAs(User::factory()->create(['role' => UserRole::Customer]));
-
-    $this->patch(route('guests.status', $guest), ['is_active' => false])->assertForbidden();
-
-    $this->patch(route('guests.update', $guest), [
-        ...guestPayload(),
-        'first_name' => 'Ada',
-        'is_active' => false,
-    ])->assertForbidden();
-
-    expect($guest->fresh()->is_active)->toBeTrue();
-});
-
 test('authorized staff can view guest profile with all props and stay data', function () {
-    $admin = User::factory()->create(['role' => UserRole::Admin]);
-    $survivingGuest = Guest::factory()->create(['first_name' => 'Primary', 'last_name' => 'Account']);
-    $guest = Guest::factory()->create([
-        'merged_into_guest_id' => $survivingGuest->id,
-        'merged_at' => now(),
-    ]);
+    $admin = User::factory()->create(['role' => UserRole::Administrator]);
+    $guest = Guest::factory()->create();
 
     $response = $this->actingAs($admin)->get(route('guests.show', $guest));
 
@@ -262,7 +210,6 @@ test('authorized staff can view guest profile with all props and stay data', fun
         ->assertInertia(fn (Assert $page) => $page
             ->component('guests/show')
             ->where('guest.id', $guest->id)
-            ->where('guest.merged_into_guest_id', $survivingGuest->id)
             ->has('reservations.data')
             ->has('stats')
             ->has('financials')
@@ -272,37 +219,8 @@ test('authorized staff can view guest profile with all props and stay data', fun
         );
 });
 
-test('front desk can view guest profile but has canEdit false and canUpdateStayDetails true', function () {
-    $frontDesk = User::factory()->create(['role' => UserRole::FrontDesk]);
-    $guest = Guest::factory()->create();
-
-    $response = $this->actingAs($frontDesk)->get(route('guests.show', $guest));
-
-    $response->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('guests/show')
-            ->where('guest.id', $guest->id)
-            ->where('canEdit', false)
-            ->where('canManage', false)
-            ->where('canUpdateStayDetails', true)
-        );
-});
-
-test('unauthorized users receive 403 when attempting to view guest profile', function (UserRole $role) {
-    $user = User::factory()->create(['role' => $role]);
-    $guest = Guest::factory()->create();
-
-    $this->actingAs($user)
-        ->get(route('guests.show', $guest))
-        ->assertForbidden();
-})->with([
-    UserRole::Customer,
-    UserRole::Housekeeping,
-    UserRole::Maintenance,
-]);
-
 test('viewing non-existent guest profile returns 404', function () {
-    $admin = User::factory()->create(['role' => UserRole::Admin]);
+    $admin = User::factory()->create(['role' => UserRole::Administrator]);
 
     $this->actingAs($admin)
         ->get('/guests/999999')

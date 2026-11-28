@@ -2,9 +2,6 @@
 
 namespace App\Services;
 
-use App\FolioChargeCategory;
-use App\FolioChargeStatus;
-use App\Models\FolioCharge;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\Room;
@@ -135,7 +132,7 @@ class ReportingService
         // Exclude cancelled, no-show, and future un-checked-in reservations
         /** @var Collection<int, Reservation> $eligibleStays */
         $eligibleStays = Reservation::query()
-            ->whereIn('status', [ReservationStatus::CheckedIn, ReservationStatus::CheckedOut])
+            ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::Completed])
             ->whereDate('check_in_date', '<=', $toDate)
             ->whereDate('check_out_date', '>', $fromDate)
             ->whereHas('room', fn ($q) => $q->where('is_active', true))
@@ -227,59 +224,31 @@ class ReportingService
     }
 
     /**
-     * Compute revenue breakdown from the authoritative FolioCharge source.
+     * Compute booking revenue breakdown from confirmed and completed reservations.
      *
      * @return array<string, mixed>
      */
     public function getRevenueReport(string $fromDate, string $toDate): array
     {
-        $startDateTime = Carbon::parse($fromDate)->startOfDay();
-        $endDateTime = Carbon::parse($toDate)->endOfDay();
-
-        /** @var Collection<int, FolioCharge> $activeCharges */
-        $activeCharges = FolioCharge::query()
-            ->where('status', FolioChargeStatus::Active)
-            ->whereBetween('charge_date', [$startDateTime, $endDateTime])
-            ->with(['reservation.room'])
+        $bookings = Reservation::query()
+            ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::Completed])
+            ->whereDate('check_in_date', '<=', $toDate)
+            ->whereDate('check_out_date', '>', $fromDate)
+            ->with(['room.roomType'])
             ->get();
 
-        /** @var Collection<int, FolioCharge> $voidedCharges */
-        $voidedCharges = FolioCharge::query()
-            ->where('status', FolioChargeStatus::Voided)
-            ->whereBetween('charge_date', [$startDateTime, $endDateTime])
-            ->get();
-
-        $categoryBreakdown = [];
         $totalAccommodation = '0.00';
-        $totalIncidental = '0.00';
-
-        foreach (FolioChargeCategory::cases() as $category) {
-            $catCharges = $activeCharges->where('charge_category', $category);
-            $catTotal = '0.00';
-            foreach ($catCharges as $charge) {
-                $catTotal = bcadd($catTotal, (string) $charge->total_amount, 2);
-            }
-
-            if ($category === FolioChargeCategory::Room) {
-                $totalAccommodation = bcadd($totalAccommodation, $catTotal, 2);
-            } else {
-                $totalIncidental = bcadd($totalIncidental, $catTotal, 2);
-            }
-
-            $categoryBreakdown[$category->value] = [
-                'category' => $category->value,
-                'label' => $category->label(),
-                'count' => $catCharges->count(),
-                'total_amount' => (float) $catTotal,
-            ];
-        }
-
-        // Accommodation revenue by room type
         $roomTypeAccommodation = [];
-        $roomCharges = $activeCharges->where('charge_category', FolioChargeCategory::Room);
-        foreach ($roomCharges as $rc) {
-            $rawType = $rc->reservation?->room?->room_type;
-            $type = $rawType instanceof RoomType ? $rawType->value : (is_string($rawType) ? $rawType : 'standard');
+
+        foreach ($bookings as $booking) {
+            $amount = bcadd((string) $booking->total_amount, '0.00', 2);
+            $totalAccommodation = bcadd($totalAccommodation, $amount, 2);
+
+            $type = $booking->room?->roomType?->name
+                ?? ($booking->room?->room_type instanceof RoomType
+                    ? $booking->room->room_type->value
+                    : (is_string($booking->room?->room_type) ? $booking->room->room_type : 'standard'));
+
             if (! isset($roomTypeAccommodation[$type])) {
                 $roomTypeAccommodation[$type] = [
                     'room_type' => $type,
@@ -287,31 +256,36 @@ class ReportingService
                     'total_amount' => '0.00',
                 ];
             }
+
             $roomTypeAccommodation[$type]['count']++;
-            $roomTypeAccommodation[$type]['total_amount'] = bcadd($roomTypeAccommodation[$type]['total_amount'], (string) $rc->total_amount, 2);
+            $roomTypeAccommodation[$type]['total_amount'] = bcadd(
+                $roomTypeAccommodation[$type]['total_amount'],
+                $amount,
+                2,
+            );
         }
 
-        $byRoomType = array_map(function ($item) {
-            return [
-                'room_type' => $item['room_type'],
-                'count' => $item['count'],
-                'total_amount' => (float) $item['total_amount'],
-            ];
-        }, array_values($roomTypeAccommodation));
-
-        $voidedTotal = '0.00';
-        foreach ($voidedCharges as $vc) {
-            $voidedTotal = bcadd($voidedTotal, (string) $vc->total_amount, 2);
-        }
+        $byRoomType = array_map(fn (array $item): array => [
+            'room_type' => $item['room_type'],
+            'count' => $item['count'],
+            'total_amount' => (float) $item['total_amount'],
+        ], array_values($roomTypeAccommodation));
 
         return [
             'accommodation_revenue' => (float) $totalAccommodation,
-            'incidental_revenue' => (float) $totalIncidental,
-            'total_revenue' => (float) bcadd($totalAccommodation, $totalIncidental, 2),
-            'by_category' => array_values($categoryBreakdown),
+            'incidental_revenue' => 0.0,
+            'total_revenue' => (float) $totalAccommodation,
+            'by_category' => [
+                [
+                    'category' => 'room',
+                    'label' => 'Room Bookings',
+                    'count' => $bookings->count(),
+                    'total_amount' => (float) $totalAccommodation,
+                ],
+            ],
             'by_room_type' => $byRoomType,
-            'voided_charges_count' => $voidedCharges->count(),
-            'voided_charges_amount' => (float) $voidedTotal,
+            'voided_charges_count' => 0,
+            'voided_charges_amount' => 0.0,
         ];
     }
 
@@ -334,7 +308,7 @@ class ReportingService
 
         /** @var Collection<int, Reservation> $eligibleStays */
         $eligibleStays = Reservation::query()
-            ->whereIn('status', [ReservationStatus::CheckedIn, ReservationStatus::CheckedOut])
+            ->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::Completed])
             ->whereDate('check_in_date', '<=', $toDate)
             ->whereDate('check_out_date', '>', $fromDate)
             ->whereHas('room', fn ($q) => $q->where('is_active', true))
@@ -417,7 +391,7 @@ class ReportingService
 
         $paidPayments = $payments->where('status', PaymentStatus::Paid);
         $refundedPayments = $payments->where('status', PaymentStatus::Refunded);
-        $voidedPayments = $payments->where('status', PaymentStatus::Voided);
+        $voidedPayments = $payments->where('status', PaymentStatus::Rejected);
 
         $totalCollected = '0.00';
         foreach ($paidPayments as $p) {
@@ -460,9 +434,8 @@ class ReportingService
             ->whereIn('status', [
                 ReservationStatus::Confirmed,
                 ReservationStatus::Pending,
-                ReservationStatus::CheckedIn,
             ])
-            ->with(['charges', 'payments'])
+            ->with(['payments'])
             ->get();
 
         $reservationsWithBalance = $activeReservations->filter(function (Reservation $r): bool {
@@ -509,8 +482,7 @@ class ReportingService
             ->whereIn('status', [
                 ReservationStatus::Confirmed,
                 ReservationStatus::Pending,
-                ReservationStatus::CheckedIn,
-                ReservationStatus::CheckedOut,
+                ReservationStatus::Completed,
             ])
             ->with(['guest:id,first_name,last_name,phone,email', 'room:id,room_number,room_type'])
             ->orderBy('check_in_date')
@@ -521,27 +493,16 @@ class ReportingService
             ->whereDate('check_out_date', '>=', $fromDate)
             ->whereDate('check_out_date', '<=', $toDate)
             ->whereIn('status', [
-                ReservationStatus::CheckedIn,
-                ReservationStatus::CheckedOut,
+                ReservationStatus::Confirmed,
+                ReservationStatus::Completed,
             ])
-            ->with(['guest:id,first_name,last_name,phone,email', 'room:id,room_number,room_type', 'charges', 'payments'])
+            ->with(['guest:id,first_name,last_name,phone,email', 'room:id,room_number,room_type', 'payments'])
             ->orderBy('check_out_date')
             ->orderBy('room_id')
             ->get();
         $departures->each->append(['remaining_balance']);
 
-        $noShowsCount = Reservation::query()
-            ->where('status', ReservationStatus::NoShow)
-            ->where(function ($q) use ($fromDate, $toDate) {
-                $start = Carbon::parse($fromDate)->startOfDay();
-                $end = Carbon::parse($toDate)->endOfDay();
-                $q->whereBetween('no_show_at', [$start, $end])
-                    ->orWhere(function ($q2) use ($fromDate, $toDate) {
-                        $q2->whereDate('check_in_date', '>=', $fromDate)
-                            ->whereDate('check_in_date', '<=', $toDate);
-                    });
-            })
-            ->count();
+        $noShowsCount = 0;
 
         $cancellationsCount = Reservation::query()
             ->where('status', ReservationStatus::Cancelled)

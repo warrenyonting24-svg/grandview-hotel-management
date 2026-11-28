@@ -3,15 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\AuditLog;
-use App\Models\FolioCharge;
 use App\Models\Guest;
-use App\Models\GuestMerge;
-use App\Models\NightAudit;
 use App\Models\Payment;
 use App\Models\PaymentVerification;
 use App\Models\Reservation;
 use App\Models\Room;
-use App\Models\RoomMove;
+use App\Models\RoomType;
 use App\Models\User;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -20,7 +17,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('demo:reset {--force : Force the operation without confirmation prompt}')]
-#[Description('Reset existing demo data and seed clean, interconnected Grandview Hotel demo dataset')]
+#[Description('Reset existing demo data and seed clean, interconnected Grandview Hotel booking dataset')]
 class ResetDemoDataCommand extends Command
 {
     /**
@@ -60,18 +57,15 @@ class ResetDemoDataCommand extends Command
         $this->call(DemoDataSeeder::class);
 
         $this->newLine();
-        $this->info('✓ Demo data successfully reset and rebuilt!');
+        $this->info('Demo data successfully reset and rebuilt.');
         $this->newLine();
 
         $this->table(
             ['Role', 'Account Name', 'Email Address', 'Demo Password'],
             [
-                ['System Administrator', 'Grandview Administrator', 'admin@example.test', 'GrandviewDemo!2026'],
-                ['Hotel Manager', 'Victoria Sterling', 'manager@example.test', 'GrandviewDemo!2026'],
-                ['Front Desk Staff', 'Gabriel Ramos', 'frontdesk@example.test', 'GrandviewDemo!2026'],
-                ['Housekeeping Staff', 'Elena Santos', 'housekeeping@example.test', 'GrandviewDemo!2026'],
-                ['Guest / Customer', 'Julian Mercer', 'guest@example.test', 'GrandviewDemo!2026'],
-                ['Finance Staff', 'Marcus Vance', 'finance@example.test', 'GrandviewDemo!2026'],
+                ['Administrator', 'Grandview Administrator', 'admin@example.test', DemoDataSeeder::DEMO_PASSWORD],
+                ['Reservation Staff', 'Gabriel Ramos', 'staff@example.test', DemoDataSeeder::DEMO_PASSWORD],
+                ['Customer', 'Julian Mercer', 'guest@example.test', DemoDataSeeder::DEMO_PASSWORD],
             ]
         );
 
@@ -79,16 +73,13 @@ class ResetDemoDataCommand extends Command
         $this->table(
             ['Module / Entity', 'Record Count'],
             [
-                ['Users (Staff & Customers)', User::query()->count()],
+                ['Users (Admin, Staff & Customers)', User::query()->count()],
+                ['Room Types', RoomType::query()->count()],
                 ['Rooms Inventory (9 Floors)', Room::query()->count()],
-                ['Guest Profiles (CRM)', Guest::query()->count()],
+                ['Customer Profiles', Guest::query()->count()],
                 ['Reservations (All States)', Reservation::query()->count()],
-                ['Folio Charges (Room & Incidentals)', FolioCharge::query()->count()],
                 ['Payments & Transactions', Payment::query()->count()],
                 ['Payment Verifications', PaymentVerification::query()->count()],
-                ['Room Moves History', RoomMove::query()->count()],
-                ['Guest Merges History', GuestMerge::query()->count()],
-                ['Night Audit Runs (Historical)', NightAudit::query()->count()],
                 ['System Audit Logs', AuditLog::query()->count()],
             ]
         );

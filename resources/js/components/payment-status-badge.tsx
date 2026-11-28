@@ -7,7 +7,7 @@ type Props = {
 
 const statusConfig: Record<string, { label: string; className: string }> = {
     paid: {
-        label: 'Paid',
+        label: 'Verified',
         className: 'border-emerald-600/30 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-medium',
     },
     verified: {

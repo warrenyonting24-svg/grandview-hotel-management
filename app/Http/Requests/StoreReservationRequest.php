@@ -94,8 +94,11 @@ class StoreReservationRequest extends FormRequest
                         $validator->errors()->add('room_id', 'The selected room is inactive.');
                     } elseif ($room->status === RoomStatus::Maintenance) {
                         $validator->errors()->add('room_id', 'The selected room is currently under maintenance.');
-                    } elseif ($this->filled('check_in_date') && \Illuminate\Support\Carbon::parse($this->input('check_in_date'))->isToday() && $room->status === RoomStatus::Occupied) {
-                        $validator->errors()->add('room_id', 'The selected room is currently occupied and unavailable for same-day arrival.');
+                    } elseif ($this->filled('adults')) {
+                        $totalGuests = (int) $this->input('adults') + (int) ($this->input('children') ?? 0);
+                        if ($totalGuests > $room->capacity) {
+                            $validator->errors()->add('adults', "Room {$room->room_number} accommodates at most {$room->capacity} guest(s).");
+                        }
                     }
                 }
             }

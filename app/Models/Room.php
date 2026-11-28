@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\RoomType as RoomTypeModel;
 use App\RoomStatus;
 use App\RoomType;
 use Database\Factories\RoomFactory;
@@ -9,11 +10,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'room_number',
+    'room_type_id',
     'room_type',
     'floor',
     'capacity',
@@ -82,6 +85,14 @@ class Room extends Model
     public function scopeSearch(Builder $query, ?string $search): void
     {
         $query->when($search, fn (Builder $query, string $search) => $query->where('room_number', 'like', "%{$search}%"));
+    }
+
+    /**
+     * @return BelongsTo<RoomTypeModel, $this>
+     */
+    public function roomType(): BelongsTo
+    {
+        return $this->belongsTo(RoomTypeModel::class, 'room_type_id');
     }
 
     /**

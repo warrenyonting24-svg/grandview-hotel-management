@@ -1,40 +1,33 @@
 <?php
 
+use App\Http\Controllers\Admin\AvailabilityController as AdminAvailabilityController;
+use App\Http\Controllers\Admin\RoomTypeController as AdminRoomTypeController;
+use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\EmailVerificationOtpController;
 use App\Http\Controllers\Auth\PasswordResetOtpController;
-use App\Http\Controllers\CashReconciliationController;
-use App\Http\Controllers\CheckInOutController;
 use App\Http\Controllers\CustomerBookingController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\FolioChargeController;
-use App\Http\Controllers\FrontDeskController;
 use App\Http\Controllers\GuestController;
-use App\Http\Controllers\HousekeepingController;
-use App\Http\Controllers\NightAuditController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentVerificationController;
+use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\RoomController;
+use App\Http\Controllers\SecurityVerificationController;
 use App\Http\Controllers\StaffController;
-use App\Http\Controllers\UserController;
-use App\Models\Room;
-use App\Models\User;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    $rooms = Room::query()
-        ->active()
-        ->orderBy('price_per_night')
-        ->get(['id', 'room_number', 'room_type', 'floor', 'capacity', 'price_per_night', 'status', 'description', 'image_path']);
-
-    return Inertia::render('welcome', [
-        'rooms' => $rooms,
-    ]);
-})->name('home');
+// Public Hotel Website
+Route::get('/', [PublicSiteController::class, 'home'])->name('home');
+Route::get('about', [PublicSiteController::class, 'about'])->name('public.about');
+Route::get('rooms', [PublicSiteController::class, 'rooms'])->name('public.rooms');
+Route::get('rooms/{roomType}', [PublicSiteController::class, 'roomType'])->name('public.room-type');
+Route::get('availability', [PublicSiteController::class, 'availability'])->name('public.availability');
+Route::get('contact', [PublicSiteController::class, 'contact'])->name('public.contact');
+Route::post('contact', [PublicSiteController::class, 'sendContact'])->middleware('throttle:6,1')->name('public.contact.send');
 
 Route::middleware('guest')->group(function () {
     Route::get('forgot-password', [PasswordResetOtpController::class, 'create'])->name('password.request');
@@ -54,37 +47,31 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    // Shared Dashboard & Public/Staff Rooms list
-    Route::middleware('role:super_admin,manager,front_desk,housekeeping,finance,reservations,admin,customer')->group(function () {
+    // Shared Dashboard & Admin Rooms list
+    Route::middleware('role:administrator,reservation_staff,customer')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
-        Route::get('rooms', [RoomController::class, 'index'])->name('rooms.index');
     });
 
-    // Customer / Online Guest Booking Portal
-    Route::get('booking', [CustomerBookingController::class, 'create'])->name('customer.booking.create');
-    Route::post('booking', [CustomerBookingController::class, 'store'])->name('customer.booking.store');
-    Route::get('my-reservations', [CustomerBookingController::class, 'reservations'])->name('customer.reservations.index');
-    Route::get('my-reservations/{reservation}', [CustomerBookingController::class, 'show'])->name('customer.reservations.show');
-    Route::get('my-reservations/{reservation}/registration-card', [CustomerBookingController::class, 'registrationCard'])->name('customer.reservations.registration-card');
-    Route::get('my-reservations/{reservation}/folio', [CustomerBookingController::class, 'folio'])->name('customer.reservations.folio');
-    Route::post('my-reservations/{reservation}/payments', [CustomerBookingController::class, 'storePayment'])->name('customer.reservations.payments.store');
-    Route::get('my-reservations/payments/{payment}/receipt', [CustomerBookingController::class, 'receipt'])->name('customer.payments.receipt');
+    Route::get('admin/rooms', [RoomController::class, 'index'])
+        ->middleware('permission:rooms.view')
+        ->name('rooms.index');
 
-    // Front Desk / Room Rack
-    Route::get('front-desk', [FrontDeskController::class, 'index'])
-        ->middleware('role:super_admin,admin,manager,front_desk')
-        ->name('front-desk.index');
+    // Customer Booking Portal
+    Route::middleware('role:customer')->group(function () {
+        Route::get('book', [CustomerBookingController::class, 'create'])->name('customer.booking.create');
+        Route::post('book', [CustomerBookingController::class, 'store'])->name('customer.booking.store');
+        Route::get('account', [CustomerBookingController::class, 'dashboard'])->name('customer.dashboard');
+        Route::get('account/reservations', [CustomerBookingController::class, 'reservations'])->name('customer.reservations.index');
+        Route::get('account/reservations/{reservation}', [CustomerBookingController::class, 'show'])->name('customer.reservations.show');
+        Route::post('account/reservations/{reservation}/payments', [CustomerBookingController::class, 'storePayment'])->name('customer.reservations.payments.store');
+        Route::post('account/reservations/{reservation}/cancel', [CustomerBookingController::class, 'cancel'])->name('customer.reservations.cancel');
+        Route::get('account/reservations/payments/{payment}/receipt', [CustomerBookingController::class, 'receipt'])->name('customer.payments.receipt');
+    });
 
-    // Check-in & Check-out
-    Route::get('check-in-out', [CheckInOutController::class, 'index'])
-        ->middleware('permission:checkin.perform')
-        ->name('checkinout.index');
-    Route::patch('check-in-out/{reservation}/check-in', [CheckInOutController::class, 'checkIn'])
-        ->middleware('permission:checkin.perform')
-        ->name('checkinout.checkin');
-    Route::patch('check-in-out/{reservation}/check-out', [CheckInOutController::class, 'checkOut'])
-        ->middleware('permission:checkout.perform')
-        ->name('checkinout.checkout');
+    // Legacy customer route redirects
+    Route::redirect('booking', '/book');
+    Route::redirect('my-reservations', '/account/reservations');
+    Route::redirect('my-reservations/{reservation}', '/account/reservations/{reservation}');
 
     // Reservations
     Route::get('reservations', [ReservationController::class, 'index'])
@@ -111,60 +98,32 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('reservations/{reservation}/approve', [ReservationController::class, 'approve'])
         ->middleware('permission:reservations.confirm')
         ->name('reservations.approve');
-    Route::patch('reservations/{reservation}/no-show', [ReservationController::class, 'noShow'])
-        ->middleware('permission:no_show.perform')
-        ->name('reservations.no-show');
-    Route::post('reservations/{reservation}/move-room', [ReservationController::class, 'moveRoom'])
-        ->middleware('permission:room_move.perform')
-        ->name('reservations.move-room');
-    Route::get('reservations/{reservation}/registration-card', [ReservationController::class, 'registrationCard'])
-        ->middleware('permission:documents.view')
-        ->name('reservations.registration-card');
-    Route::get('reservations/{reservation}/folio', [ReservationController::class, 'folio'])
-        ->middleware('permission:folio.view')
-        ->name('reservations.folio');
-    Route::post('reservations/{reservation}/charges', [FolioChargeController::class, 'store'])
-        ->middleware('permission:folio.charge')
-        ->name('reservations.charges.store');
 
-    // Guests / Guest CRM
+    // Guests / Customer Management
     Route::get('guests', [GuestController::class, 'index'])
-        ->middleware('permission:guests.view')
+        ->middleware('permission:customers.view')
         ->name('guests.index');
     Route::get('guests/create', [GuestController::class, 'create'])
-        ->middleware('permission:guests.create')
+        ->middleware('permission:customers.create')
         ->name('guests.create');
     Route::post('guests', [GuestController::class, 'store'])
-        ->middleware('permission:guests.create')
+        ->middleware('permission:customers.create')
         ->name('guests.store');
     Route::get('guests/check-duplicate', [GuestController::class, 'checkDuplicate'])
-        ->middleware('permission:guests.create')
+        ->middleware('permission:customers.create')
         ->name('guests.check-duplicate');
     Route::get('guests/{guest}', [GuestController::class, 'show'])
-        ->middleware('permission:guests.view')
+        ->middleware('permission:customers.view')
         ->name('guests.show');
     Route::get('guests/{guest}/edit', [GuestController::class, 'edit'])
-        ->middleware('permission:guests.update')
+        ->middleware('permission:customers.update')
         ->name('guests.edit');
     Route::match(['put', 'patch'], 'guests/{guest}', [GuestController::class, 'update'])
-        ->middleware('permission:guests.update')
+        ->middleware('permission:customers.update')
         ->name('guests.update');
-    Route::patch('guests/{guest}/stay-details', [GuestController::class, 'updateStayDetails'])
-        ->name('guests.stay-details');
-    Route::post('guests/{guest}/merge', [GuestController::class, 'merge'])
-        ->middleware('permission:guests.merge')
-        ->name('guests.merge');
     Route::patch('guests/{guest}/status', [GuestController::class, 'updateStatus'])
-        ->middleware('role:super_admin')
+        ->middleware('permission:customers.disable')
         ->name('guests.status');
-
-    // Housekeeping
-    Route::get('housekeeping', [HousekeepingController::class, 'index'])
-        ->middleware('permission:housekeeping.view')
-        ->name('housekeeping.index');
-    Route::patch('housekeeping/{room}/status', [HousekeepingController::class, 'updateStatus'])
-        ->middleware('permission:housekeeping.status_update')
-        ->name('housekeeping.status');
 
     // Payments & Folio Settlement
     Route::get('payments', [PaymentController::class, 'index'])
@@ -183,7 +142,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:payment.view')
         ->name('payments.show');
     Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])
-        ->middleware('permission:documents.view')
+        ->middleware('permission:payment.view')
         ->name('payments.receipt');
     Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])
         ->middleware('permission:payment.view')
@@ -198,45 +157,52 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:payment.view')
         ->name('payments.export');
 
-    // Cash Reconciliation & Daily Register
-    Route::get('finance/reconciliations', [CashReconciliationController::class, 'index'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.index');
-    Route::get('finance/reconciliations/period-data', [CashReconciliationController::class, 'periodData'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.period');
-    Route::post('finance/reconciliations', [CashReconciliationController::class, 'store'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.store');
-    Route::get('finance/reconciliations/export/csv', [CashReconciliationController::class, 'export'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.export');
-    Route::get('finance/reconciliations/{reconciliation}', [CashReconciliationController::class, 'show'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.show');
-    Route::put('finance/reconciliations/{reconciliation}', [CashReconciliationController::class, 'update'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.update');
-    Route::post('finance/reconciliations/{reconciliation}/review', [CashReconciliationController::class, 'review'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.review');
-    Route::post('finance/reconciliations/{reconciliation}/approve', [CashReconciliationController::class, 'approve'])
-        ->middleware('permission:cash.reconcile')
-        ->name('finance.reconciliations.approve');
-
     // Rooms Management
-    Route::get('rooms/create', [RoomController::class, 'create'])
+    Route::get('admin/rooms/create', [RoomController::class, 'create'])
         ->middleware('permission:rooms.create')
         ->name('rooms.create');
-    Route::post('rooms', [RoomController::class, 'store'])
+    Route::post('admin/rooms', [RoomController::class, 'store'])
         ->middleware('permission:rooms.create')
         ->name('rooms.store');
-    Route::get('rooms/{room}/edit', [RoomController::class, 'edit'])
+    Route::get('admin/rooms/{room}/edit', [RoomController::class, 'edit'])
         ->middleware('permission:rooms.update')
         ->name('rooms.edit');
-    Route::patch('rooms/{room}', [RoomController::class, 'update'])
+    Route::patch('admin/rooms/{room}', [RoomController::class, 'update'])
         ->middleware('permission:rooms.update')
         ->name('rooms.update');
+
+    // Room Types & Amenities Management
+    Route::get('admin/room-types', [AdminRoomTypeController::class, 'index'])
+        ->middleware('permission:room_types.view')
+        ->name('admin.room-types.index');
+    Route::get('admin/room-types/create', [AdminRoomTypeController::class, 'create'])
+        ->middleware('permission:room_types.manage')
+        ->name('admin.room-types.create');
+    Route::post('admin/room-types', [AdminRoomTypeController::class, 'store'])
+        ->middleware('permission:room_types.manage')
+        ->name('admin.room-types.store');
+    Route::get('admin/room-types/{roomType}/edit', [AdminRoomTypeController::class, 'edit'])
+        ->middleware('permission:room_types.manage')
+        ->name('admin.room-types.edit');
+    Route::patch('admin/room-types/{roomType}', [AdminRoomTypeController::class, 'update'])
+        ->middleware('permission:room_types.manage')
+        ->name('admin.room-types.update');
+    Route::delete('admin/room-types/{roomType}/images/{image}', [AdminRoomTypeController::class, 'destroyImage'])
+        ->middleware('permission:room_types.manage')
+        ->name('admin.room-types.images.destroy');
+
+    // Admin Availability Calendar
+    Route::get('admin/availability', [AdminAvailabilityController::class, 'index'])
+        ->middleware('permission:rooms.view')
+        ->name('admin.availability.index');
+
+    // System Settings
+    Route::get('admin/settings', [AdminSettingsController::class, 'index'])
+        ->middleware('permission:settings.view')
+        ->name('admin.settings.index');
+    Route::put('admin/settings', [AdminSettingsController::class, 'update'])
+        ->middleware('permission:settings.update')
+        ->name('admin.settings.update');
 
     // Reports
     Route::get('reports', [ReportsController::class, 'index'])
@@ -262,22 +228,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Audit / System History
     Route::get('audit-logs', [AuditLogController::class, 'index'])
-        ->middleware('role:super_admin,admin,manager,finance')
+        ->middleware('permission:activity.view')
         ->name('audit-logs.index');
-
-    // Night Audit
-    Route::get('night-audit', [NightAuditController::class, 'index'])
-        ->middleware('permission:night_audit.view')
-        ->name('night-audit.index');
-    Route::get('night-audit/create', [NightAuditController::class, 'create'])
-        ->middleware('permission:night_audit.run')
-        ->name('night-audit.create');
-    Route::post('night-audit', [NightAuditController::class, 'store'])
-        ->middleware('permission:night_audit.run')
-        ->name('night-audit.store');
-    Route::get('night-audit/{nightAudit}', [NightAuditController::class, 'show'])
-        ->middleware('permission:night_audit.view')
-        ->name('night-audit.show');
 
     // Staff Administration / User Management CRUD
     Route::get('staff', [StaffController::class, 'index'])
@@ -305,69 +257,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:staff.disable')
         ->name('staff.status');
 
-    // User Management Standard Aliases (/users endpoints)
-    Route::get('users', [UserController::class, 'index'])
-        ->middleware('permission:staff.view')
-        ->name('users.index');
-    Route::get('users/create', [UserController::class, 'create'])
-        ->middleware('permission:staff.create')
-        ->name('users.create');
-    Route::post('users', [UserController::class, 'store'])
-        ->middleware('permission:staff.create')
-        ->name('users.store');
-    Route::get('users/{user}', [UserController::class, 'show'])
-        ->middleware('permission:staff.view')
-        ->name('users.show');
-    Route::get('users/{user}/edit', [UserController::class, 'edit'])
-        ->middleware('permission:staff.update')
-        ->name('users.edit');
-    Route::match(['put', 'patch'], 'users/{user}', [UserController::class, 'update'])
-        ->middleware('permission:staff.update')
-        ->name('users.update');
-    Route::delete('users/{user}', [UserController::class, 'destroy'])
-        ->middleware('permission:staff.delete')
-        ->name('users.destroy');
-    Route::patch('users/{user}/status', [UserController::class, 'toggleStatus'])
-        ->middleware('permission:staff.disable')
-        ->name('users.status');
-
     // Roles & Permissions Management (Spatie RBAC)
     Route::get('roles', [RoleController::class, 'index'])
-        ->middleware('permission:roles.view')
+        ->middleware('permission:permissions.manage')
         ->name('roles.index');
-    Route::get('roles/create', [RoleController::class, 'create'])
-        ->middleware('permission:roles.create')
-        ->name('roles.create');
-    Route::post('roles', [RoleController::class, 'store'])
-        ->middleware('permission:roles.create')
-        ->name('roles.store');
     Route::get('roles/{role}/edit', [RoleController::class, 'edit'])
-        ->middleware('permission:roles.update')
+        ->middleware('permission:permissions.manage')
         ->name('roles.edit');
     Route::match(['put', 'patch'], 'roles/{role}', [RoleController::class, 'update'])
-        ->middleware('permission:roles.update')
+        ->middleware('permission:permissions.manage')
         ->name('roles.update');
-    Route::delete('roles/{role}', [RoleController::class, 'destroy'])
-        ->middleware('permission:roles.delete')
-        ->name('roles.destroy');
+
+    // Security Verification Code
+    Route::post('security/verification-code', [SecurityVerificationController::class, 'sendCode'])
+        ->name('security.verification-code');
 });
-
-if (app()->environment('local')) {
-    Route::get('dev/login-as-finance', function () {
-        $user = User::role('finance')->first();
-        auth()->login($user);
-        request()->session()->regenerate();
-
-        return redirect()->route('finance.reconciliations.index');
-    })->name('dev.login.finance');
-
-    Route::get('dev/login-as-admin', function () {
-        $user = User::where('role', 'super_admin')->orWhere('role', 'admin')->first();
-        auth()->login($user);
-        request()->session()->regenerate();
-
-        return redirect()->route('audit-logs.index');
-    })->name('dev.login.admin');
-}
 
 require __DIR__.'/settings.php';

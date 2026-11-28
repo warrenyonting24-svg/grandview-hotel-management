@@ -6,6 +6,7 @@ import Heading from '@/components/heading';
 import RoomForm, {
     roomStatusOptions,
     roomTypeOptions,
+    type RoomTypeModelOption,
 } from '@/components/room-form';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
@@ -13,10 +14,11 @@ import type { RoomStatus, RoomType } from '@/types';
 
 type Props = {
     roomTypes: RoomType[];
+    roomTypeModels?: RoomTypeModelOption[];
     statuses: RoomStatus[];
 };
 
-export default function CreateRoom({ roomTypes, statuses }: Props) {
+export default function CreateRoom({ roomTypes, roomTypeModels = [], statuses }: Props) {
     return (
         <>
             <Head title="Add room" />
@@ -34,6 +36,7 @@ export default function CreateRoom({ roomTypes, statuses }: Props) {
                 <div className="border-y border-border bg-card px-4 py-6 sm:px-6 md:py-8">
                     <RoomForm
                         roomTypes={roomTypeOptions(roomTypes)}
+                        roomTypeModels={roomTypeModels}
                         statuses={roomStatusOptions(statuses)}
                     />
                 </div>

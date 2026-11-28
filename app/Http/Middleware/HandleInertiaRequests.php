@@ -2,39 +2,23 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\PaymentVerification;
 use App\Models\Reservation;
-use App\Models\Room;
+use App\Models\SystemSetting;
 use App\ReservationStatus;
-use App\RoomStatus;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
-    /**
-     * The root template that's loaded on the first page visit.
-     *
-     * @see https://inertiajs.com/server-side-setup#root-template
-     *
-     * @var string
-     */
     protected $rootView = 'app';
 
-    /**
-     * Determines the current asset version.
-     *
-     * @see https://inertiajs.com/asset-versioning
-     */
     public function version(Request $request): ?string
     {
         return parent::version($request);
     }
 
     /**
-     * Define the props that are shared by default.
-     *
-     * @see https://inertiajs.com/shared-data
-     *
      * @return array<string, mixed>
      */
     public function share(Request $request): array
@@ -44,6 +28,9 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'permissions' => fn () => $request->user()
+                    ? $request->user()->getAllPermissions()->pluck('name')->all()
+                    : [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
@@ -54,17 +41,13 @@ class HandleInertiaRequests extends Middleware
                 'warning' => $request->session()->get('warning'),
                 'error' => $request->session()->get('error'),
             ],
-            'frontDeskCounts' => fn () => $request->user()?->canAccessAdministrativeModules()
+            'bookingCounts' => fn () => $request->user()?->canAccessAdministrativeModules()
                 ? [
-                    'arrivals' => Reservation::where('status', ReservationStatus::Confirmed)
-                        ->whereDate('check_in_date', now()->toDateString())
-                        ->count(),
-                    'departures' => Reservation::where('status', ReservationStatus::CheckedIn)
-                        ->whereDate('check_out_date', now()->toDateString())
-                        ->count(),
-                    'cleaning' => Room::active()->where('status', RoomStatus::Cleaning)->count(),
+                    'pending_reservations' => Reservation::where('status', ReservationStatus::Pending)->count(),
+                    'pending_verifications' => PaymentVerification::where('status', 'pending')->count(),
                 ]
                 : null,
+            'hotelSettings' => fn () => SystemSetting::allMap(),
         ];
     }
 }

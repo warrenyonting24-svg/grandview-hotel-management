@@ -17,7 +17,7 @@ class UpdateGuestStatusRequest extends FormRequest
 
         return $guest instanceof Guest
             ? ($this->user()?->can('updateStatus', $guest) ?? false)
-            : ($this->user()?->isSuperAdmin() || ($this->user()?->can('staff.disable') ?? false));
+            : ($this->user()?->isAdministrator() || ($this->user()?->can('customers.disable') ?? false));
     }
 
     /**

@@ -14,7 +14,7 @@ class StoreGuestRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->can('guests.create') ?? false;
+        return $this->user()?->can('customers.create') ?? false;
     }
 
     /**

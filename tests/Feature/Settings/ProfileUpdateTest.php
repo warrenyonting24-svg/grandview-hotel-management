@@ -5,7 +5,7 @@ use App\UserRole;
 use Illuminate\Http\UploadedFile;
 
 test('profile page is displayed', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)
@@ -23,7 +23,7 @@ test('customer profile page is displayed', function () {
 });
 
 test('profile information can be updated', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)
@@ -44,7 +44,7 @@ test('profile information can be updated', function () {
 });
 
 test('email verification status is unchanged when the email address is unchanged', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)
@@ -61,7 +61,7 @@ test('email verification status is unchanged when the email address is unchanged
 });
 
 test('user can delete their account', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)
@@ -78,7 +78,7 @@ test('user can delete their account', function () {
 });
 
 test('account page is displayed', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)
@@ -88,7 +88,7 @@ test('account page is displayed', function () {
 });
 
 test('notifications page is displayed', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)
@@ -100,7 +100,7 @@ test('notifications page is displayed', function () {
 test('profile photo can be uploaded and removed', function () {
     Storage::fake('public');
 
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $file = UploadedFile::fake()->image('avatar.jpg', 200, 200);
 
@@ -133,8 +133,8 @@ test('profile photo can be uploaded and removed', function () {
 
 test('last super admin cannot delete their account', function () {
     // Ensure only one super admin exists
-    User::where('role', UserRole::SuperAdmin)->delete();
-    $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
+    User::where('role', UserRole::Administrator)->delete();
+    $superAdmin = User::factory()->create(['role' => UserRole::Administrator]);
 
     $response = $this
         ->actingAs($superAdmin)
@@ -151,7 +151,7 @@ test('last super admin cannot delete their account', function () {
 });
 
 test('correct password must be provided to delete account', function () {
-    $user = User::factory()->create(['role' => UserRole::Admin]);
+    $user = User::factory()->create(['role' => UserRole::ReservationStaff]);
 
     $response = $this
         ->actingAs($user)

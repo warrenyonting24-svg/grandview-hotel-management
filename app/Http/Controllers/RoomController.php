@@ -6,6 +6,7 @@ use App\Http\Requests\StoreRoomRequest;
 use App\Http\Requests\UpdateRoomRequest;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\RoomType as RoomTypeModel;
 use App\ReservationStatus;
 use App\RoomStatus;
 use App\RoomType;
@@ -57,15 +58,11 @@ class RoomController extends Controller
             $roomIds = $rooms->getCollection()->pluck('id');
             $reservations = Reservation::query()
                 ->whereIn('room_id', $roomIds)
-                ->where(function ($query) use ($checkInDate): void {
-                    $query->where('status', ReservationStatus::CheckedIn)
-                        ->orWhere(function ($query) use ($checkInDate): void {
-                            $query->whereIn('status', [
-                                ReservationStatus::Pending,
-                                ReservationStatus::Confirmed,
-                            ])->whereDate('check_in_date', '>=', $checkInDate);
-                        });
-                })
+                ->whereIn('status', [
+                    ReservationStatus::Pending,
+                    ReservationStatus::Confirmed,
+                ])
+                ->whereDate('check_out_date', '>=', $checkInDate)
                 ->with('guest')
                 ->orderBy('check_in_date')
                 ->get()
@@ -86,7 +83,7 @@ class RoomController extends Controller
             'filters' => $filters,
             'roomTypes' => RoomType::cases(),
             'statuses' => RoomStatus::cases(),
-            'canManage' => $request->user()->isSuperAdmin() || $request->user()->isAdmin(),
+            'canManage' => $request->user()->isAdministrator(),
             'isCustomer' => $isCustomer,
             'dates' => [
                 'check_in_date' => $checkInDate,
@@ -99,6 +96,11 @@ class RoomController extends Controller
     {
         return Inertia::render('rooms/create', [
             'roomTypes' => RoomType::cases(),
+            'roomTypeModels' => RoomTypeModel::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug']),
             'statuses' => RoomStatus::cases(),
         ]);
     }
@@ -108,6 +110,13 @@ class RoomController extends Controller
         $validated = $request->validated();
         $image = $validated['image'] ?? null;
         unset($validated['image']);
+
+        if (empty($validated['room_type_id']) && ! empty($validated['room_type'])) {
+            $validated['room_type_id'] = RoomTypeModel::query()->where('slug', $validated['room_type'])->value('id');
+        } elseif (! empty($validated['room_type_id']) && empty($validated['room_type'])) {
+            $slug = (string) RoomTypeModel::query()->whereKey($validated['room_type_id'])->value('slug');
+            $validated['room_type'] = (RoomType::tryFrom($slug) ?? RoomType::Suite)->value;
+        }
 
         if ($image instanceof UploadedFile) {
             $validated['image_path'] = $image->store('rooms', 'public');
@@ -125,6 +134,11 @@ class RoomController extends Controller
         return Inertia::render('rooms/edit', [
             'room' => $room,
             'roomTypes' => RoomType::cases(),
+            'roomTypeModels' => RoomTypeModel::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug']),
             'statuses' => RoomStatus::cases(),
         ]);
     }
@@ -134,6 +148,13 @@ class RoomController extends Controller
         $validated = $request->validated();
         $image = $validated['image'] ?? null;
         unset($validated['image']);
+
+        if (empty($validated['room_type_id']) && ! empty($validated['room_type'])) {
+            $validated['room_type_id'] = RoomTypeModel::query()->where('slug', $validated['room_type'])->value('id');
+        } elseif (! empty($validated['room_type_id']) && empty($validated['room_type'])) {
+            $slug = (string) RoomTypeModel::query()->whereKey($validated['room_type_id'])->value('slug');
+            $validated['room_type'] = (RoomType::tryFrom($slug) ?? RoomType::Suite)->value;
+        }
 
         if ($image instanceof UploadedFile) {
             $oldImagePath = $room->image_path;

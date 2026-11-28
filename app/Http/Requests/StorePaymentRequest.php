@@ -108,7 +108,7 @@ class StorePaymentRequest extends FormRequest
             if ($this->filled('reference_number')) {
                 $duplicate = Payment::query()
                     ->where('reference_number', $this->input('reference_number'))
-                    ->whereNotIn('status', [PaymentStatus::Rejected, PaymentStatus::Voided])
+                    ->where('status', '!=', PaymentStatus::Rejected)
                     ->exists();
 
                 if ($duplicate) {

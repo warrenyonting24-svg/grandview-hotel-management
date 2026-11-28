@@ -11,16 +11,12 @@ export type User = {
 };
 
 export type UserRole =
-    | 'super_admin'
-    | 'admin'
-    | 'manager'
-    | 'front_desk'
-    | 'housekeeping'
-    | 'finance'
+    | 'administrator'
+    | 'reservation_staff'
     | 'customer';
-
 
 export type Auth = {
     user: User;
+    permissions?: string[];
 };
 

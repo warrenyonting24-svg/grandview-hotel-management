@@ -21,8 +21,10 @@ function demoUserEmails(): array
 {
     return [
         'admin@example.test',
-        'admin@grandview.test',
+        'staff@example.test',
         'guest@example.test',
+        'admin@grandview.test',
+        'staff@grandview.test',
         'customer@grandview.test',
         'sofia.ramirez@grandview.test',
         'daniel.cruz@grandview.test',
@@ -33,10 +35,10 @@ function demoUserEmails(): array
     ];
 }
 
-test('demo seeder creates the required hotel dataset', function () {
+test('demo seeder creates the required hotel booking dataset', function () {
     Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
 
-    expect(User::query()->whereIn('email', demoUserEmails())->count())->toBe(10)
+    expect(User::query()->whereIn('email', demoUserEmails())->count())->toBe(12)
         ->and(User::query()->where('role', UserRole::Customer)->whereIn('email', demoUserEmails())->count())->toBe(8)
         ->and(Room::query()->whereIn('room_number', ['101', '102', '103', '104', '105', '201', '202', '203', '204', '205'])->count())->toBe(10)
         ->and(Room::query()->count())->toBe(45)
@@ -82,76 +84,74 @@ test('demo active reservations do not overlap on the same room', function () {
     expect($conflicts)->toBe(0);
 });
 
-test('super admin demo account authenticates with documented credentials and holds expected role and permissions', function () {
-    Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
+test('administrator demo account authenticates with documented credentials and holds expected role and permissions', function () {
     Artisan::call('db:seed', ['--class' => RolesAndPermissionsSeeder::class]);
+    Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
 
-    $superAdmin = User::query()->where('email', 'admin@example.test')->firstOrFail();
+    $admin = User::query()->where('email', 'admin@example.test')->firstOrFail();
 
-    expect($superAdmin->name)->toBe('Grandview Administrator')
-        ->and($superAdmin->role)->toBe(UserRole::SuperAdmin)
-        ->and($superAdmin->is_active)->toBeTrue()
-        ->and($superAdmin->isSuperAdmin())->toBeTrue()
-        ->and($superAdmin->canAccessAdministrativeModules())->toBeTrue()
-        ->and($superAdmin->hasRole('super_admin'))->toBeTrue()
-        ->and($superAdmin->can('manage staff'))->toBeTrue()
-        ->and($superAdmin->can('manage settings'))->toBeTrue()
-        ->and(Hash::check('GrandviewDemo!2026', $superAdmin->password))->toBeTrue();
+    expect($admin->name)->toBe('Grandview Administrator')
+        ->and($admin->role)->toBe(UserRole::Administrator)
+        ->and($admin->is_active)->toBeTrue()
+        ->and($admin->isAdministrator())->toBeTrue()
+        ->and($admin->canAccessAdministrativeModules())->toBeTrue()
+        ->and($admin->hasRole('administrator'))->toBeTrue()
+        ->and($admin->can('staff.view'))->toBeTrue()
+        ->and($admin->can('settings.update'))->toBeTrue()
+        ->and(Hash::check(DemoDataSeeder::DEMO_PASSWORD, $admin->password))->toBeTrue();
 
     $response = $this->post(route('login.store'), [
         'email' => 'admin@example.test',
-        'password' => 'GrandviewDemo!2026',
+        'password' => DemoDataSeeder::DEMO_PASSWORD,
     ]);
 
-    $this->assertAuthenticatedAs($superAdmin);
+    $this->assertAuthenticatedAs($admin);
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
 test('demo user accounts remain idempotent and preserve passwords upon repeated seeding', function () {
     Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
 
-    $superAdmin = User::query()->where('email', 'admin@example.test')->firstOrFail();
-    $admin = User::query()->where('email', 'admin@grandview.test')->firstOrFail();
+    $admin = User::query()->where('email', 'admin@example.test')->firstOrFail();
+    $staff = User::query()->where('email', 'staff@example.test')->firstOrFail();
     $customer = User::query()->where('email', 'guest@example.test')->firstOrFail();
 
-    $originalSuperAdminHash = $superAdmin->password;
     $originalAdminHash = $admin->password;
+    $originalStaffHash = $staff->password;
     $originalCustomerHash = $customer->password;
 
-    // Run seeder again
     Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
 
-    $superAdmin->refresh();
     $admin->refresh();
+    $staff->refresh();
     $customer->refresh();
 
-    expect($superAdmin->password)->toBe($originalSuperAdminHash)
-        ->and($admin->password)->toBe($originalAdminHash)
+    expect($admin->password)->toBe($originalAdminHash)
+        ->and($staff->password)->toBe($originalStaffHash)
         ->and($customer->password)->toBe($originalCustomerHash)
-        ->and(User::query()->whereIn('email', demoUserEmails())->count())->toBe(10)
-        ->and($superAdmin->role)->toBe(UserRole::SuperAdmin)
-        ->and($admin->role)->toBe(UserRole::Admin)
+        ->and(User::query()->whereIn('email', demoUserEmails())->count())->toBe(12)
+        ->and($admin->role)->toBe(UserRole::Administrator)
+        ->and($staff->role)->toBe(UserRole::ReservationStaff)
         ->and($customer->role)->toBe(UserRole::Customer);
 
-    // Verify all 10 demo users can authenticate with the documented demo password
     foreach (demoUserEmails() as $email) {
         $user = User::query()->where('email', $email)->firstOrFail();
-        expect(Hash::check('GrandviewDemo!2026', $user->password))->toBeTrue();
+        expect(Hash::check(DemoDataSeeder::DEMO_PASSWORD, $user->password))->toBeTrue();
     }
 });
 
 test('custom passwords on demo accounts are not overwritten when re-seeding', function () {
     Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
 
-    $superAdmin = User::query()->where('email', 'admin@example.test')->firstOrFail();
+    $admin = User::query()->where('email', 'admin@example.test')->firstOrFail();
     $customHash = Hash::make('CustomDemoPassword!2026');
-    $superAdmin->password = $customHash;
-    $superAdmin->save();
+    $admin->password = $customHash;
+    $admin->save();
 
     Artisan::call('db:seed', ['--class' => DemoDataSeeder::class]);
 
-    $superAdmin->refresh();
+    $admin->refresh();
 
-    expect($superAdmin->password)->toBe($customHash)
-        ->and(Hash::check('CustomDemoPassword!2026', $superAdmin->password))->toBeTrue();
+    expect($admin->password)->toBe($customHash)
+        ->and(Hash::check('CustomDemoPassword!2026', $admin->password))->toBeTrue();
 });

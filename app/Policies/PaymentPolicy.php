@@ -44,12 +44,6 @@ class PaymentPolicy
      */
     public function refund(User $user, Payment $payment): bool
     {
-        $threshold = (float) config('hotel.refund_approval_threshold', 10000.00);
-
-        if ((float) $payment->amount > $threshold) {
-            return $user->can('payment.refund_high_value');
-        }
-
         return $user->can('payment.refund');
     }
 

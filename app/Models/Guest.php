@@ -141,20 +141,4 @@ class Guest extends Model
     {
         return $this->hasMany(Guest::class, 'merged_into_guest_id');
     }
-
-    /**
-     * @return HasMany<GuestMerge, $this>
-     */
-    public function mergesAsSource(): HasMany
-    {
-        return $this->hasMany(GuestMerge::class, 'source_guest_id');
-    }
-
-    /**
-     * @return HasMany<GuestMerge, $this>
-     */
-    public function mergesAsSurviving(): HasMany
-    {
-        return $this->hasMany(GuestMerge::class, 'surviving_guest_id');
-    }
 }

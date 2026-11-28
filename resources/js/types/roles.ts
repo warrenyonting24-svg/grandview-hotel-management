@@ -6,7 +6,10 @@ export type RoleItem = {
     permissions_count: number;
     permissions: string[];
     is_system: boolean;
+    is_protected?: boolean;
     created_at?: string | null;
 };
 
 export type GroupedPermissions = Record<string, Record<string, string>>;
+
+export type PermissionDescriptions = Record<string, string>;

@@ -2,18 +2,16 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     BedDouble,
     CalendarClock,
+    CalendarRange,
     ChartNoAxesCombined,
-    ConciergeBell,
     CreditCard,
     LayoutGrid,
-    LogIn,
-    Moon,
+    Layers,
     Settings,
     ShieldCheck,
-    Sparkles,
+    Sliders,
     UserRoundCog,
     Users,
-    Wallet,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -25,40 +23,19 @@ import {
     SidebarHeader,
     SidebarRail,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
-import { index as checkInOutIndex } from '@/actions/App/Http/Controllers/CheckInOutController';
-import { index as frontDeskIndex } from '@/actions/App/Http/Controllers/FrontDeskController';
-import { index as guestsIndex } from '@/actions/App/Http/Controllers/GuestController';
-import { index as housekeepingIndex } from '@/actions/App/Http/Controllers/HousekeepingController';
-import { index as nightAuditIndex } from '@/actions/App/Http/Controllers/NightAuditController';
-import { index as paymentsIndex } from '@/actions/App/Http/Controllers/PaymentController';
-import { index as reportsIndex } from '@/actions/App/Http/Controllers/ReportsController';
-import { index as reservationsIndex } from '@/actions/App/Http/Controllers/ReservationController';
-import { index as roomsIndex } from '@/actions/App/Http/Controllers/RoomController';
-import { index as staffIndex } from '@/actions/App/Http/Controllers/StaffController';
-import { edit as editProfile } from '@/routes/profile';
-import CustomerBookingController from '@/actions/App/Http/Controllers/CustomerBookingController';
 import type { NavGroup, NavItem, UserRole } from '@/types';
 
 const getNavigationGroups = (
-    frontDeskCounts?: { arrivals: number; departures: number; cleaning?: number } | null,
+    bookingCounts?: { pending_reservations: number; pending_verifications: number } | null,
 ): NavGroup[] => {
-    let checkInBadge: string | undefined;
-    let housekeepingBadge: string | undefined;
-    if (frontDeskCounts) {
-        const { arrivals, departures, cleaning } = frontDeskCounts;
-        if (arrivals > 0 && departures > 0) {
-            checkInBadge = `${arrivals} in · ${departures} out`;
-        } else if (arrivals > 0) {
-            checkInBadge = `${arrivals} arr`;
-        } else if (departures > 0) {
-            checkInBadge = `${departures} dep`;
-        }
-
-        if (typeof cleaning === 'number' && cleaning > 0) {
-            housekeepingBadge = `${cleaning}`;
-        }
-    }
+    const pendingResBadge =
+        bookingCounts && bookingCounts.pending_reservations > 0
+            ? `${bookingCounts.pending_reservations}`
+            : undefined;
+    const pendingPayBadge =
+        bookingCounts && bookingCounts.pending_verifications > 0
+            ? `${bookingCounts.pending_verifications}`
+            : undefined;
 
     return [
         {
@@ -66,137 +43,87 @@ const getNavigationGroups = (
             items: [
                 {
                     title: 'Dashboard',
-                    href: dashboard(),
+                    href: '/dashboard',
                     icon: LayoutGrid,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'housekeeping',
-                        'finance',
-                        'customer',
-                    ],
+                    roles: ['administrator', 'reservation_staff'],
+                },
+                {
+                    title: 'My Account',
+                    href: '/account',
+                    icon: LayoutGrid,
+                    roles: ['customer'],
                 },
             ],
         },
         {
-            label: 'Operations',
+            label: 'Reservations & Rooms',
             items: [
                 {
-                    title: 'Front Desk & Rack',
-                    href: frontDeskIndex(),
-                    icon: ConciergeBell,
-                    roles: ['super_admin', 'admin', 'manager', 'front_desk'],
-                },
-                {
-                    title: 'Check-in / Out',
-                    href: checkInOutIndex(),
-                    icon: LogIn,
-                    roles: ['super_admin', 'admin', 'manager', 'front_desk'],
-                    badge: checkInBadge,
-                },
-                {
-                    title: 'Housekeeping',
-                    href: housekeepingIndex(),
-                    icon: Sparkles,
-                    roles: ['super_admin', 'admin', 'manager', 'housekeeping'],
-                    badge: housekeepingBadge,
-                },
-                {
-                    title: 'Rooms',
-                    href: roomsIndex(),
-                    icon: BedDouble,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'housekeeping',
-                    ],
-                },
-                {
                     title: 'Book a Room',
-                    href: CustomerBookingController.create(),
+                    href: '/book',
                     icon: BedDouble,
                     roles: ['customer'],
                 },
                 {
                     title: 'My Reservations',
-                    href: CustomerBookingController.reservations(),
+                    href: '/account/reservations',
                     icon: CalendarClock,
                     roles: ['customer'],
                 },
                 {
                     title: 'Reservations',
-                    href: reservationsIndex(),
+                    href: '/reservations',
                     icon: CalendarClock,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'finance',
-                    ],
+                    roles: ['administrator', 'reservation_staff'],
+                    badge: pendingResBadge,
                 },
                 {
-                    title: 'Guests',
-                    href: guestsIndex(),
+                    title: 'Availability Calendar',
+                    href: '/admin/availability',
+                    icon: CalendarRange,
+                    roles: ['administrator', 'reservation_staff'],
+                },
+                {
+                    title: 'Rooms',
+                    href: '/admin/rooms',
+                    icon: BedDouble,
+                    roles: ['administrator', 'reservation_staff'],
+                },
+                {
+                    title: 'Room Types',
+                    href: '/admin/room-types',
+                    icon: Layers,
+                    roles: ['administrator', 'reservation_staff'],
+                },
+                {
+                    title: 'Customers',
+                    href: '/guests',
                     icon: Users,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'finance',
-                    ],
+                    roles: ['administrator', 'reservation_staff'],
                 },
             ],
         },
         {
-            label: 'Finance',
+            label: 'Payments & Reports',
             items: [
                 {
-                    title: 'Payments Ledger',
-                    href: paymentsIndex(),
+                    title: 'Payments',
+                    href: '/payments',
                     icon: CreditCard,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'finance',
-                    ],
+                    roles: ['administrator', 'reservation_staff'],
                 },
                 {
                     title: 'Payment Verifications',
                     href: '/payment-verifications',
                     icon: ShieldCheck,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'finance',
-                    ],
-                },
-                {
-                    title: 'Cash Reconciliation',
-                    href: '/finance/reconciliations',
-                    icon: Wallet,
-                    roles: ['super_admin', 'admin', 'manager', 'finance'],
+                    roles: ['administrator', 'reservation_staff'],
+                    badge: pendingPayBadge,
                 },
                 {
                     title: 'Reports',
-                    href: reportsIndex(),
+                    href: '/reports',
                     icon: ChartNoAxesCombined,
-                    roles: ['super_admin', 'admin', 'manager', 'finance'],
-                },
-                {
-                    title: 'Night Audit',
-                    href: nightAuditIndex(),
-                    icon: Moon,
-                    roles: ['super_admin', 'admin', 'manager'],
+                    roles: ['administrator', 'reservation_staff'],
                 },
             ],
         },
@@ -204,54 +131,49 @@ const getNavigationGroups = (
             label: 'Administration',
             items: [
                 {
-                    title: 'Audit Logs',
+                    title: 'Activity Logs',
                     href: '/audit-logs',
                     icon: ShieldCheck,
-                    roles: ['super_admin', 'admin', 'manager', 'finance'],
+                    roles: ['administrator'],
                 },
                 {
                     title: 'Staff',
-                    href: staffIndex(),
+                    href: '/staff',
                     icon: UserRoundCog,
-                    roles: ['super_admin', 'manager'],
+                    roles: ['administrator'],
                 },
                 {
-                    title: 'Roles & Permissions',
+                    title: 'Permissions',
                     href: '/roles',
                     icon: ShieldCheck,
-                    roles: ['super_admin', 'manager'],
+                    roles: ['administrator'],
                 },
                 {
-                    title: 'Settings',
-                    href: editProfile(),
+                    title: 'System Settings',
+                    href: '/admin/settings',
+                    icon: Sliders,
+                    roles: ['administrator'],
+                },
+                {
+                    title: 'Account Settings',
+                    href: '/settings/profile',
                     icon: Settings,
-                    roles: [
-                        'super_admin',
-                        'admin',
-                        'manager',
-                        'front_desk',
-                        'housekeeping',
-                        'finance',
-                        'customer',
-                    ],
+                    roles: ['administrator', 'reservation_staff', 'customer'],
                 },
             ],
         },
     ];
 };
 
-export function getVisibleNavItems(
-    items: NavItem[],
-    role: UserRole,
-): NavItem[] {
+export function getVisibleNavItems(items: NavItem[], role: UserRole): NavItem[] {
     return items.filter(
         (item) => item.roles === undefined || item.roles.includes(role),
     );
 }
 
 export function AppSidebar() {
-    const { auth, frontDeskCounts } = usePage().props;
-    const navigationGroups = getNavigationGroups(frontDeskCounts);
+    const { auth, bookingCounts } = usePage().props;
+    const navigationGroups = getNavigationGroups(bookingCounts);
     const visibleGroups = navigationGroups
         .map((group) => ({
             ...group,
@@ -259,11 +181,13 @@ export function AppSidebar() {
         }))
         .filter((group) => group.items.length > 0);
 
+    const homeHref = auth.user.role === 'customer' ? '/account' : '/dashboard';
+
     return (
-        <Sidebar collapsible="icon" variant="sidebar">
+        <Sidebar collapsible="icon" variant="sidebar" className="print:hidden">
             <SidebarHeader className="border-b border-sidebar-border/70 px-4 py-4.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2">
                 <Link
-                    href={dashboard()}
+                    href={homeHref}
                     prefetch
                     className="flex items-center outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring"
                 >
@@ -271,7 +195,7 @@ export function AppSidebar() {
                 </Link>
             </SidebarHeader>
 
-            <SidebarContent className="px-2.5 py-4">
+            <SidebarContent className="sidebar-nav-scroll px-2.5 py-4">
                 <NavMain groups={visibleGroups} />
             </SidebarContent>
 

@@ -1,8 +1,11 @@
 <?php
 
+use App\Jobs\SendEmailVerificationNotificationJob;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -52,4 +55,37 @@ test('registration triggers email verification notification with valid signed UR
             return true;
         }
     );
+});
+
+test('registration dispatches email verification notification job to queue', function () {
+    Queue::fake();
+
+    $this->post(route('register.store'), [
+        'name' => 'Queued Customer',
+        'email' => 'queued.customer@example.com',
+        'password' => 'SecurePass123!',
+        'password_confirmation' => 'SecurePass123!',
+    ]);
+
+    $user = User::where('email', 'queued.customer@example.com')->firstOrFail();
+
+    Queue::assertPushed(SendEmailVerificationNotificationJob::class, function ($job) use ($user) {
+        return $job->user->id === $user->id;
+    });
+});
+
+test('email verification job handles delivery failure gracefully without throwing uncaught exceptions', function () {
+    $user = User::factory()->unverified()->create();
+
+    Notification::shouldReceive('send')
+        ->andThrow(new Exception('SMTP connection timeout'));
+
+    Exceptions::fake();
+
+    $job = new SendEmailVerificationNotificationJob($user);
+    $job->handle();
+
+    Exceptions::assertReported(function (Exception $e) {
+        return $e->getMessage() === 'SMTP connection timeout';
+    });
 });

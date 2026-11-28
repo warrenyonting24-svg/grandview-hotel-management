@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\FolioChargeStatus;
 use App\GuestIdType;
 use App\Http\Requests\StoreGuestRequest;
 use App\Http\Requests\UpdateGuestRequest;
@@ -19,7 +18,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -52,9 +50,9 @@ class GuestController extends Controller
             'filters' => $filters,
             'canView' => $user?->can('viewAny', Guest::class) ?? false,
             'canCreate' => $user?->can('create', Guest::class) ?? false,
-            'canEdit' => $user?->can('guests.update') ?? false,
-            'canManage' => $user?->can('guests.update') ?? false,
-            'canUpdateStayDetails' => ($user?->can('reservations.update') || $user?->can('guests.update_stay_details')) ?? false,
+            'canEdit' => $this->canManageGuests($user),
+            'canManage' => $this->canManageGuests($user),
+            'canUpdateStayDetails' => ($user?->can('reservations.update') || $this->canManageGuests($user)) ?? false,
             'canToggleStatus' => $this->canToggleGuestStatus($user),
         ]);
     }
@@ -97,57 +95,34 @@ class GuestController extends Controller
     {
         Gate::authorize('view', $guest);
 
-        $guest->load([
-            'mergedInto:id,first_name,last_name',
-            'mergesAsSurviving.sourceGuest',
-            'mergesAsSurviving.user:id,name',
-        ]);
-
         $today = Carbon::today()->toDateString();
 
         $allReservations = $guest->reservations()
             ->with([
                 'room',
-                'charges',
                 'payments',
-                'roomMoves.fromRoom',
-                'roomMoves.toRoom',
-                'roomMoves.user:id,name',
             ])
             ->orderByDesc('check_in_date')
             ->get();
 
-        $currentReservation = $allReservations->firstWhere('status', ReservationStatus::CheckedIn);
-        $upcomingReservation = $allReservations->filter(fn (Reservation $r) => in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::Pending], true) && $r->check_in_date >= $today)
+        $currentReservation = $allReservations->first(function (Reservation $r) use ($today): bool {
+            return $r->status === ReservationStatus::Confirmed
+                && $r->check_in_date->toDateString() <= $today
+                && $r->check_out_date->toDateString() > $today;
+        });
+        $upcomingReservation = $allReservations->filter(fn (Reservation $r) => in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::Pending], true) && $r->check_in_date->toDateString() >= $today)
             ->sortBy('check_in_date')
             ->first();
 
-        // Extract room move history across all guest reservations
-        $roomMoves = $allReservations->flatMap(function (Reservation $r) {
-            return $r->roomMoves->map(function ($m) use ($r) {
-                return [
-                    'id' => $m->id,
-                    'reservation_id' => $r->id,
-                    'reservation_number' => $r->reservation_number,
-                    'from_room_number' => $m->fromRoom?->room_number ?? '—',
-                    'to_room_number' => $m->toRoom?->room_number ?? '—',
-                    'moved_at' => $m->moved_at?->toIso8601String(),
-                    'moved_by' => $m->user?->name ?? 'Staff',
-                    'reason' => $m->reason,
-                    'notes' => $m->notes,
-                ];
-            });
-        })->values();
+        $roomMoves = collect();
 
         // Aggregate financial history using BCMath
         $totalCharges = '0.00';
         $totalPaid = '0.00';
 
         foreach ($allReservations as $res) {
-            foreach ($res->charges as $c) {
-                if ($c->status === FolioChargeStatus::Active) {
-                    $totalCharges = bcadd($totalCharges, (string) $c->total_amount, 2);
-                }
+            if ($res->status !== ReservationStatus::Cancelled) {
+                $totalCharges = bcadd($totalCharges, (string) $res->total_amount, 2);
             }
             foreach ($res->payments as $p) {
                 if ($p->status === PaymentStatus::Paid) {
@@ -162,17 +137,17 @@ class GuestController extends Controller
         }
 
         // Aggregate stay stats
-        $totalStays = $allReservations->whereIn('status', [ReservationStatus::CheckedIn, ReservationStatus::CheckedOut])->count();
-        $completedCount = $allReservations->where('status', ReservationStatus::CheckedOut)->count();
-        $upcomingCount = $allReservations->filter(fn (Reservation $r) => in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::Pending], true) && $r->check_in_date >= $today)->count();
+        $totalStays = $allReservations->whereIn('status', [ReservationStatus::Confirmed, ReservationStatus::Completed])->count();
+        $completedCount = $allReservations->where('status', ReservationStatus::Completed)->count();
+        $upcomingCount = $allReservations->filter(fn (Reservation $r) => in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::Pending], true) && $r->check_in_date->toDateString() >= $today)->count();
         $cancellationCount = $allReservations->where('status', ReservationStatus::Cancelled)->count();
-        $noShowCount = $allReservations->where('status', ReservationStatus::NoShow)->count();
+        $noShowCount = 0;
 
-        $lastStay = $allReservations->whereIn('status', [ReservationStatus::CheckedOut, ReservationStatus::CheckedIn])->first();
+        $lastStay = $allReservations->whereIn('status', [ReservationStatus::Completed, ReservationStatus::Confirmed])->first();
 
         // Paginate reservation history
         $reservationsPaginated = $guest->reservations()
-            ->with(['room', 'charges', 'payments'])
+            ->with(['room', 'payments'])
             ->orderByDesc('check_in_date')
             ->paginate(10)
             ->withQueryString();
@@ -273,63 +248,6 @@ class GuestController extends Controller
         return back();
     }
 
-    public function merge(Request $request, Guest $guest): RedirectResponse
-    {
-        Gate::authorize('merge', $guest);
-
-        $validated = $request->validate([
-            'source_guest_id' => ['nullable', 'integer', 'exists:guests,id'],
-            'target_guest_id' => ['nullable', 'integer', 'exists:guests,id'],
-            'confirm' => ['nullable', 'boolean'],
-            'reason' => ['required', 'string', 'max:255'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        if ($request->has('confirm') && ! $request->boolean('confirm')) {
-            throw ValidationException::withMessages([
-                'confirm' => 'Explicit confirmation is required to execute a profile merge.',
-            ]);
-        }
-
-        if (empty($validated['source_guest_id']) && empty($validated['target_guest_id'])) {
-            throw ValidationException::withMessages([
-                'source_guest_id' => 'Either a source guest or target guest ID must be specified.',
-            ]);
-        }
-
-        if (! empty($validated['source_guest_id'])) {
-            $sourceGuest = Guest::query()->whereKey($validated['source_guest_id'])->firstOrFail();
-            $survivingGuest = $guest;
-        } else {
-            $sourceGuest = $guest;
-            $survivingGuest = Guest::query()->whereKey($validated['target_guest_id'])->firstOrFail();
-        }
-
-        if ($sourceGuest->id === $survivingGuest->id) {
-            throw ValidationException::withMessages([
-                'source_guest_id' => 'A guest profile cannot be merged into itself.',
-            ]);
-        }
-
-        $this->guestService->merge(
-            sourceGuest: $sourceGuest,
-            survivingGuest: $survivingGuest,
-            staffUser: $request->user(),
-            reason: $validated['reason'],
-            notes: $validated['notes'] ?? null,
-        );
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => __('Guest profile :source merged into :target successfully.', [
-                'source' => $sourceGuest->full_name,
-                'target' => $survivingGuest->full_name,
-            ]),
-        ]);
-
-        return to_route('guests.show', $survivingGuest);
-    }
-
     public function checkDuplicate(Request $request): JsonResponse
     {
         $duplicates = $this->guestService->findPotentialDuplicatesForInput(
@@ -344,11 +262,11 @@ class GuestController extends Controller
 
     private function canManageGuests(?User $user): bool
     {
-        return $user?->can('guests.update') ?? false;
+        return $user?->can('customers.update') ?? false;
     }
 
     private function canToggleGuestStatus(?User $user): bool
     {
-        return $user?->isSuperAdmin() || ($user?->can('staff.disable') ?? false);
+        return $user?->isAdministrator() || ($user?->can('customers.disable') ?? false);
     }
 }

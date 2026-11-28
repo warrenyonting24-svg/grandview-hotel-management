@@ -171,11 +171,11 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        if ($user->isSuperAdmin()) {
-            $superAdminCount = User::where('role', UserRole::SuperAdmin)->count();
-            if ($superAdminCount <= 1) {
+        if ($user->isAdministrator()) {
+            $adminCount = User::where('role', UserRole::Administrator)->count();
+            if ($adminCount <= 1) {
                 return back()->withErrors([
-                    'password' => 'Cannot delete the only remaining Super Admin account.',
+                    'password' => 'Cannot delete the only remaining Administrator account.',
                 ]);
             }
         }

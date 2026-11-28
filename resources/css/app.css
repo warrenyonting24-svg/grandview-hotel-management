@@ -546,3 +546,16 @@
         transition: none !important;
     }
 }
+
+/* ── Grandview Sidebar Navigation Scrollbar (hidden visually, scrollable functional) ── */
+.sidebar-nav-scroll,
+[data-sidebar="content"] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.sidebar-nav-scroll::-webkit-scrollbar,
+[data-sidebar="content"]::-webkit-scrollbar {
+    display: none;
+}
+

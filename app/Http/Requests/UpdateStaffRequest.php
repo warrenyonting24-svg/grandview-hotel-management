@@ -11,24 +11,24 @@ use Illuminate\Validation\Validator;
 
 class UpdateStaffRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         /** @var User $target */
         $target = $this->route('user');
+        $actor = $this->user();
 
-        if (! $this->user()?->isSuperAdmin() && $target->isSuperAdmin()) {
+        if (! $actor) {
             return false;
         }
 
-        return $this->user()?->can('staff.update') || $this->user()?->can('users.edit') ?? false;
+        if ($target->isAdministrator() && ! $actor->isAdministrator()) {
+            return false;
+        }
+
+        return $actor->can('staff.update');
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -49,52 +49,51 @@ class UpdateStaffRequest extends FormRequest
             'is_active' => ['boolean'],
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['string'],
+            'permissions.*' => ['string', 'exists:permissions,name'],
         ];
     }
 
-    /**
-     * Configure the validator instance.
-     */
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $validator) {
+        $validator->after(function (Validator $validator): void {
             /** @var User $target */
             $target = $this->route('user');
+            $actor = $this->user();
 
-            if ($this->input('role') === UserRole::SuperAdmin->value && ! $target->isSuperAdmin()) {
-                if (! $this->user()?->isSuperAdmin()) {
-                    $validator->errors()->add('role', 'Only the Super Administrator may assign privileged roles.');
+            if (! $actor) {
+                return;
+            }
 
-                    return;
-                }
+            if ($this->input('role') === UserRole::Administrator->value && ! $actor->isAdministrator()) {
+                $validator->errors()->add('role', 'Only Administrators can assign the Administrator role.');
+            }
 
-                $existingSuperAdmin = User::where('role', UserRole::SuperAdmin)
-                    ->where('id', '!=', $target->id)
-                    ->exists();
-
-                if ($existingSuperAdmin) {
-                    $validator->errors()->add('role', 'Only one Super Administrator account is permitted in the system.');
+            if (! $actor->isAdministrator() && $this->has('permissions') && is_array($this->input('permissions'))) {
+                $actorPerms = $actor->getAllPermissions()->pluck('name')->all();
+                $forbidden = array_diff($this->input('permissions'), $actorPerms);
+                if (! empty($forbidden)) {
+                    $validator->errors()->add('permissions', 'You cannot grant permissions that are not assigned to your own account.');
                 }
             }
 
-            if ($target->isSuperAdmin() && $target->is_active) {
-                $activeSuperAdminCount = User::where('role', UserRole::SuperAdmin)
+            // Protect the last active Administrator from demotion or deactivation
+            if ($target->isAdministrator() && $target->is_active) {
+                $activeAdminCount = User::where('role', UserRole::Administrator)
                     ->where('is_active', true)
                     ->count();
 
-                if ($activeSuperAdminCount <= 1) {
+                if ($activeAdminCount <= 1) {
                     if ($this->has('is_active') && ! $this->boolean('is_active')) {
                         $validator->errors()->add(
                             'is_active',
-                            'Cannot deactivate the only remaining active super admin account.',
+                            'Cannot deactivate the only remaining active administrator account.',
                         );
                     }
 
-                    if ($this->has('role') && $this->input('role') !== UserRole::SuperAdmin->value) {
+                    if ($this->has('role') && $this->input('role') !== UserRole::Administrator->value) {
                         $validator->errors()->add(
                             'role',
-                            'Cannot change the role of the only remaining active super admin account.',
+                            'Cannot demote the only remaining active administrator account.',
                         );
                     }
                 }
@@ -103,22 +102,16 @@ class UpdateStaffRequest extends FormRequest
     }
 
     /**
-     * Get the allowed role values for the requesting user.
-     *
      * @return list<string>
      */
     private function allowedRoles(): array
     {
-        if ($this->user()?->isSuperAdmin()) {
+        if ($this->user()?->isAdministrator()) {
             return array_map(fn (UserRole $role) => $role->value, UserRole::activeCases());
         }
 
         return [
-            UserRole::Manager->value,
-            UserRole::FrontDesk->value,
-            UserRole::Housekeeping->value,
-            UserRole::Finance->value,
-            UserRole::Admin->value,
+            UserRole::ReservationStaff->value,
             UserRole::Customer->value,
         ];
     }

@@ -15,9 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import CustomerBookingController, {
-    folio,
     receipt,
-    registrationCard,
 } from '@/actions/App/Http/Controllers/CustomerBookingController';
 import { BookingProgress } from '@/components/booking/booking-progress';
 import { CustomerNextStep } from '@/components/customer-next-step';
@@ -39,8 +37,16 @@ import { Label } from '@/components/ui/label';
 import { formatCurrency, formatDate, formatDateRange } from '@/lib/format';
 import { store as storeCustomerPayment } from '@/routes/customer/reservations/payments';
 import type { Reservation } from '@/types';
-const formatRoomTypeName = (type: string) => {
-    const clean = type.replace(/[-_]/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
+const formatRoomTypeName = (type: unknown) => {
+    const str =
+        typeof type === 'string'
+            ? type
+            : type && typeof type === 'object'
+              ? ((type as { name?: string; slug?: string }).name ??
+                (type as { slug?: string }).slug ??
+                '')
+              : '';
+    const clean = str.replace(/[-_]/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
     if (clean.toLowerCase() === 'suite') {
         return 'Suite';
     }
@@ -115,7 +121,7 @@ export default function CustomerReservation({ reservation, justBooked = false }:
     return (
         <>
             <Head title={`Reservation ${reservation.reservation_number}`} />
-            <PageShell className="max-w-6xl space-y-6">
+            <PageShell className="space-y-6">
                 <Heading
                     eyebrow="Guest Portal"
                     title={reservation.reservation_number}
@@ -152,18 +158,20 @@ export default function CustomerReservation({ reservation, justBooked = false }:
                                     Payment: Unpaid
                                 </span>
                             )}
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={registrationCard(reservation)}>
-                                    <FileText className="size-4" />
-                                    Reg Card
-                                </Link>
-                            </Button>
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={folio(reservation)}>
-                                    <Printer className="size-4" />
-                                    Folio / Invoice
-                                </Link>
-                            </Button>
+                            {(reservation.status === 'pending' || reservation.status === 'confirmed') && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                                    onClick={() => {
+                                        if (window.confirm('Are you sure you want to cancel this reservation?')) {
+                                            router.post(`/account/reservations/${reservation.id}/cancel`);
+                                        }
+                                    }}
+                                >
+                                    Cancel Reservation
+                                </Button>
+                            )}
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={CustomerBookingController.reservations()}>My Reservations</Link>
                             </Button>

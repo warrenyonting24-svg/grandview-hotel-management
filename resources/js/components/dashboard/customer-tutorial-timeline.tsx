@@ -91,7 +91,7 @@ export function CustomerTutorialTimeline({
     let step5Status: StepStatus = 'upcoming';
     if (!reservation) {
         step5Status = 'upcoming';
-    } else if (resStatus === 'confirmed' || resStatus === 'checked_in' || resStatus === 'checked_out' || hasPaid) {
+    } else if (resStatus === 'confirmed' || resStatus === 'completed' || hasPaid) {
         step5Status = 'completed';
     } else if (step4Status === 'completed' && resStatus === 'pending') {
         step5Status = 'current';
@@ -101,7 +101,7 @@ export function CustomerTutorialTimeline({
     let step6Status: StepStatus = 'upcoming';
     if (!reservation) {
         step6Status = 'upcoming';
-    } else if (resStatus === 'confirmed' || resStatus === 'checked_in' || resStatus === 'checked_out') {
+    } else if (resStatus === 'confirmed' || resStatus === 'completed') {
         step6Status = 'completed';
     } else if (step5Status === 'current' || (resStatus === 'pending' && step4Status === 'completed')) {
         step6Status = 'upcoming';
@@ -109,7 +109,7 @@ export function CustomerTutorialTimeline({
 
     // 7. Check-in
     let step7Status: StepStatus = 'upcoming';
-    if (resStatus === 'checked_in' || resStatus === 'checked_out') {
+    if (resStatus === 'completed') {
         step7Status = 'completed';
     } else if (resStatus === 'confirmed') {
         step7Status = 'current';
@@ -117,18 +117,16 @@ export function CustomerTutorialTimeline({
 
     // 8. Stay
     let step8Status: StepStatus = 'upcoming';
-    if (resStatus === 'checked_out') {
+    if (resStatus === 'completed') {
         step8Status = 'completed';
-    } else if (resStatus === 'checked_in') {
-        step8Status = 'current';
+    } else if (resStatus === 'confirmed') {
+        step8Status = 'upcoming';
     }
 
     // 9. Check-out
     let step9Status: StepStatus = 'upcoming';
-    if (resStatus === 'checked_out') {
+    if (resStatus === 'completed') {
         step9Status = 'completed';
-    } else if (resStatus === 'checked_in') {
-        step9Status = 'upcoming';
     }
 
     const steps: TimelineStep[] = [
@@ -205,7 +203,7 @@ export function CustomerTutorialTimeline({
             title: '8. Hotel Stay',
             description: 'Enjoy 24/7 room service, pool access, fast Wi-Fi, and amenities.',
             status: step8Status,
-            statusLabel: step8Status === 'completed' ? 'Stay Completed' : (step8Status === 'current' ? 'In Residence' : 'Upcoming'),
+            statusLabel: step8Status === 'completed' ? 'Stay Completed' : 'Upcoming',
             icon: KeyRound,
         },
         {

@@ -30,13 +30,9 @@ import ReservationController, {
     cancel,
     create,
     edit,
-    folio,
     index,
-    registrationCard,
     show,
 } from '@/actions/App/Http/Controllers/ReservationController';
-import { CheckInModal } from '@/components/check-in-out/check-in-modal';
-import { CheckOutModal } from '@/components/check-in-out/check-out-modal';
 import Heading from '@/components/heading';
 import { NativeSelect } from '@/components/native-select';
 import { PageShell } from '@/components/page-shell';
@@ -115,8 +111,6 @@ export default function ReservationsIndex({
     const [status, setStatus] = useState(filters.status ?? '');
     const [checkInDate, setCheckInDate] = useState(filters.check_in_date ?? '');
     const [cancelTarget, setCancelTarget] = useState<Reservation | null>(null);
-    const [checkInTarget, setCheckInTarget] = useState<Reservation | null>(null);
-    const [checkOutTarget, setCheckOutTarget] = useState<Reservation | null>(null);
     const [approvingId, setApprovingId] = useState<number | null>(null);
 
     const todayDate = new Date().toISOString().slice(0, 10);
@@ -190,9 +184,9 @@ export default function ReservationsIndex({
     // Summary Metric Active Checks
     const isPendingActive = status === 'pending' && !checkInDate;
     const isArrivalsActive = status === 'confirmed' && checkInDate === todayDate;
-    const isDeparturesActive = status === 'checked_in' && !checkInDate;
+    const isDeparturesActive = status === 'completed' && !checkInDate;
     const isConfirmedActive = status === 'confirmed' && !checkInDate;
-    const isCheckedInActive = status === 'checked_in' && !checkInDate;
+    const isCheckedInActive = status === 'completed' && !checkInDate;
 
     // Pagination helper URLs
     const prevUrl = reservations.links[0]?.url;
@@ -731,32 +725,6 @@ export default function ReservationsIndex({
                                                                 </Button>
                                                             )}
 
-                                                            {canManage && res.status === 'confirmed' && (
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    className="h-8 text-xs px-2.5 bg-emerald-700 text-white hover:bg-emerald-800 shadow-2xs font-medium gap-1"
-                                                                    onClick={() => setCheckInTarget(res)}
-                                                                    aria-label={`Check in ${guestFullName}, ${roomLabel}`}
-                                                                >
-                                                                    <LogIn className="size-3" />
-                                                                    Check In
-                                                                </Button>
-                                                            )}
-
-                                                            {canManage && res.status === 'checked_in' && (
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    className="h-8 text-xs px-2.5 bg-amber-600 text-white hover:bg-amber-700 shadow-2xs font-medium gap-1"
-                                                                    onClick={() => setCheckOutTarget(res)}
-                                                                    aria-label={`Check out ${guestFullName}, ${roomLabel}`}
-                                                                >
-                                                                    <LogOut className="size-3" />
-                                                                    Check Out
-                                                                </Button>
-                                                            )}
-
                                                             {/* Quick View Button */}
                                                             <Button
                                                                 variant="outline"
@@ -789,21 +757,9 @@ export default function ReservationsIndex({
                                                                             View Details
                                                                         </Link>
                                                                     </DropdownMenuItem>
-                                                                    <DropdownMenuItem asChild>
-                                                                        <Link href={folio(res)} className="gap-2 text-xs">
-                                                                            <Receipt className="size-3.5" />
-                                                                            Folio &amp; Invoice
-                                                                        </Link>
-                                                                    </DropdownMenuItem>
-                                                                    <DropdownMenuItem asChild>
-                                                                        <Link href={registrationCard(res)} className="gap-2 text-xs">
-                                                                            <FileText className="size-3.5" />
-                                                                            Registration Card
-                                                                        </Link>
-                                                                    </DropdownMenuItem>
 
                                                                     {canManage &&
-                                                                        !['cancelled', 'checked_in', 'checked_out'].includes(res.status) && (
+                                                                        !['cancelled', 'completed'].includes(res.status) && (
                                                                             <DropdownMenuItem asChild>
                                                                                 <Link href={edit(res)} className="gap-2 text-xs">
                                                                                     <Pencil className="size-3.5" />
@@ -919,33 +875,8 @@ export default function ReservationsIndex({
                                                         {approvingId === res.id ? 'Approving…' : 'Approve'}
                                                     </Button>
                                                 )}
-                                                {canManage && res.status === 'confirmed' && (
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        className="h-8 text-xs bg-emerald-700 text-white hover:bg-emerald-800"
-                                                        onClick={() => setCheckInTarget(res)}
-                                                    >
-                                                        Check In
-                                                    </Button>
-                                                )}
-                                                {canManage && res.status === 'checked_in' && (
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        className="h-8 text-xs bg-amber-600 text-white hover:bg-amber-700"
-                                                        onClick={() => setCheckOutTarget(res)}
-                                                    >
-                                                        Check Out
-                                                    </Button>
-                                                )}
-
                                                 <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
                                                     <Link href={show(res)}>View</Link>
-                                                </Button>
-
-                                                <Button variant="outline" size="sm" className="h-8 text-xs" asChild>
-                                                    <Link href={folio(res)}>Folio</Link>
                                                 </Button>
 
                                                 {canManage && ['pending', 'confirmed'].includes(res.status) && (
@@ -1073,21 +1004,6 @@ export default function ReservationsIndex({
                     )}
                 </div>
             </PageShell>
-
-            {/* Shared Reception Check-In Modal */}
-            <CheckInModal
-                reservation={checkInTarget}
-                open={checkInTarget !== null}
-                onClose={() => setCheckInTarget(null)}
-            />
-
-            {/* Shared Reception Check-Out Modal */}
-            <CheckOutModal
-                reservation={checkOutTarget}
-                canOverride={canManage}
-                open={checkOutTarget !== null}
-                onClose={() => setCheckOutTarget(null)}
-            />
 
             {/* Cancel Reservation Confirmation Dialog */}
             <Dialog open={cancelTarget !== null} onOpenChange={(open) => !open && setCancelTarget(null)}>

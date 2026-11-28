@@ -135,13 +135,15 @@ class AuditLogPresenter
      * @var array<string, string>
      */
     public const ROLE_LABELS = [
-        'super_admin' => 'Super Administrator',
-        'admin' => 'Administrator',
-        'front_desk' => 'Front Desk',
-        'finance' => 'Finance / Accounting',
-        'manager' => 'Hotel Manager',
-        'housekeeping' => 'Housekeeping',
-        'customer' => 'Guest / Customer',
+        'administrator' => 'Administrator',
+        'reservation_staff' => 'Reservation Staff',
+        'customer' => 'Customer',
+        'super_admin' => 'Super Administrator (Legacy)',
+        'admin' => 'Administrator (Legacy)',
+        'front_desk' => 'Front Desk (Legacy)',
+        'finance' => 'Finance / Accounting (Legacy)',
+        'manager' => 'Hotel Manager (Legacy)',
+        'housekeeping' => 'Housekeeping (Legacy)',
     ];
 
     /**

@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\FolioChargeStatus;
 use App\Models\AuditLog;
-use App\Models\FolioCharge;
 use App\Models\Payment;
 use App\Models\PaymentVerification;
 use App\Models\Reservation;
@@ -72,11 +70,6 @@ class PaymentLedgerService
      */
     public function outstandingBalances(): array
     {
-        $chargesSub = FolioCharge::query()
-            ->selectRaw('COALESCE(SUM(total_amount), 0)')
-            ->whereColumn('folio_charges.reservation_id', 'reservations.id')
-            ->where('status', FolioChargeStatus::Active);
-
         $paidSub = Payment::query()
             ->selectRaw('COALESCE(SUM(amount), 0)')
             ->whereColumn('payments.reservation_id', 'reservations.id')
@@ -85,10 +78,9 @@ class PaymentLedgerService
         $ledger = Reservation::query()
             ->where('status', '!=', ReservationStatus::Cancelled)
             ->select('reservations.id', 'reservations.total_amount')
-            ->selectSub($chargesSub, 'active_charges')
             ->selectSub($paidSub, 'paid_sum');
 
-        $balanceExpression = '(CASE WHEN active_charges > 0 THEN active_charges ELSE total_amount END) - paid_sum';
+        $balanceExpression = 'total_amount - paid_sum';
 
         $row = DB::query()
             ->fromSub($ledger, 'ledger')
@@ -159,10 +151,9 @@ class PaymentLedgerService
                 ]);
             }
 
-            $threshold = (float) config('hotel.refund_approval_threshold', 10000.00);
-            if ((float) $locked->amount > $threshold && ! $actor->can('payment.refund_high_value')) {
+            if (! $actor->can('payment.refund')) {
                 throw ValidationException::withMessages([
-                    'reason' => 'Refunds exceeding ₱'.number_format($threshold, 2).' require High-Value Refund authorization (Manager or Admin approval).',
+                    'reason' => 'You do not have permission to issue refunds.',
                 ]);
             }
 
@@ -214,7 +205,7 @@ class PaymentLedgerService
             $previousStatus = $locked->status->value;
 
             $locked->update([
-                'status' => PaymentStatus::Voided,
+                'status' => PaymentStatus::Rejected,
                 'reversed_at' => now(),
                 'reversed_by_user_id' => $actor->id,
                 'reversal_reason' => $reason,
@@ -236,7 +227,7 @@ class PaymentLedgerService
                 'auditable' => $locked,
                 'description' => "Voided payment {$locked->payment_number} of ₱".number_format((float) $locked->amount, 2).": {$reason}",
                 'old_values' => ['status' => $previousStatus],
-                'new_values' => ['status' => PaymentStatus::Voided->value, 'reason' => $reason],
+                'new_values' => ['status' => PaymentStatus::Rejected->value, 'reason' => $reason],
                 'metadata' => ['amount' => (string) $locked->amount, 'reservation_id' => $locked->reservation_id],
             ]);
 

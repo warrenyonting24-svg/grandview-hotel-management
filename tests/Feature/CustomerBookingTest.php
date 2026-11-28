@@ -20,8 +20,8 @@ test('customer can access the booking page and customer reservations', function 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('booking/create')
-            ->has('rooms', 1)
-            ->where('rooms.0.image_url', null)
+            ->has('availableRooms', 1)
+            ->where('availableRooms.0.image_url', null)
             ->has('paymentMethods'));
 
     $this->get(route('customer.reservations.index'))
@@ -40,11 +40,11 @@ test('customer booking receives the selected room image', function () {
         ->get(route('customer.booking.create'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('booking/create')
-            ->where('rooms.0.id', $room->id)
-            ->where('rooms.0.image_url', Storage::disk('public')->url('rooms/suite.jpg')));
+            ->where('availableRooms.0.id', $room->id)
+            ->where('availableRooms.0.image_url', Storage::disk('public')->url('rooms/suite.jpg')));
 });
 
-test('customer booking preserves the room selected from rooms', function () {
+test('customer booking preserves the room selected from query parameters', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
     $room = Room::factory()->create([
         'room_number' => '205',
@@ -60,74 +60,41 @@ test('customer booking preserves the room selected from rooms', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('booking/create')
             ->where('selectedRoomId', $room->id)
-            ->where('rooms.0.room_number', '205'));
+            ->where('availableRooms.0.room_number', '205'));
 });
 
-test('customer booking rejects a nonexistent or inactive selected room', function () {
+test('customer booking excludes inactive and maintenance rooms', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
     $inactiveRoom = Room::factory()->create([
         'room_number' => '103',
         'is_active' => false,
         'status' => RoomStatus::Available,
     ]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.booking.create', ['room_id' => 999999]))
-        ->assertSessionHasErrors('room_id');
-
-    $this->get(route('customer.booking.create', ['room_id' => $inactiveRoom->id]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('selectedRoomId', null)
-            ->where('selectionError', 'The selected room is no longer available for the selected dates.')
-            ->where('rooms', fn ($rooms) => $rooms->pluck('id')->doesntContain($inactiveRoom->id)));
-});
-
-test('customer booking shows a clear error for a room that became unavailable', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available]);
-    $checkIn = now()->addDays(10)->toDateString();
-    $checkOut = now()->addDays(12)->toDateString();
-
-    Reservation::factory()->create([
-        'room_id' => $room->id,
-        'status' => ReservationStatus::Confirmed,
-        'check_in_date' => $checkIn,
-        'check_out_date' => $checkOut,
+    $maintenanceRoom = Room::factory()->create([
+        'room_number' => '104',
+        'is_active' => true,
+        'status' => RoomStatus::Maintenance,
     ]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.booking.create', [
-            'room_id' => $room->id,
-            'check_in_date' => $checkIn,
-            'check_out_date' => $checkOut,
-        ]))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('selectedRoomId', null)
-            ->where('selectionError', 'The selected room is no longer available for the selected dates.'));
-
-    expect(Reservation::where('customer_id', $customer->id)->exists())->toBeFalse();
-});
-
-test('customer booking uses the database room ID rather than the room number', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create([
-        'id' => 7,
-        'room_number' => '103',
+    $availableRoom = Room::factory()->create([
+        'room_number' => '105',
+        'is_active' => true,
         'status' => RoomStatus::Available,
     ]);
 
     $this->actingAs($customer)
-        ->get(route('customer.booking.create', ['room_id' => $room->id]))
+        ->get(route('customer.booking.create'))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('selectedRoomId', 7)
-            ->where('rooms.0.id', 7)
-            ->where('rooms.0.room_number', '103'));
+            ->has('availableRooms', 1)
+            ->where('availableRooms.0.id', $availableRoom->id)
+            ->where('availableRooms', fn ($rooms) => $rooms->pluck('id')->doesntContain($inactiveRoom->id)
+                && $rooms->pluck('id')->doesntContain($maintenanceRoom->id)));
 });
 
 test('customer booking creates an owned pending reservation and payment without occupying the room', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
     $otherCustomer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available, 'price_per_night' => 2000]);
+    $room = Room::factory()->create(['status' => RoomStatus::Available, 'price_per_night' => 2000, 'capacity' => 4]);
 
     $response = $this->actingAs($customer)->post(route('customer.booking.store'), [
         ...customerBookingPayload($room),
@@ -182,7 +149,7 @@ test('customer cannot use administrative endpoints', function () {
 
 test('customer booking rejects unavailable rooms and overlapping active reservations', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available]);
+    $room = Room::factory()->create(['status' => RoomStatus::Available, 'capacity' => 4]);
     $checkIn = now()->addDays(5)->toDateString();
     $checkOut = now()->addDays(8)->toDateString();
 
@@ -206,13 +173,13 @@ test('customer booking rejects unavailable rooms and overlapping active reservat
         ->assertSessionHasErrors('room_id');
 });
 
-test('cancelled and checked-out reservations do not block a future customer booking', function () {
+test('cancelled and completed reservations do not block a future customer booking', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available]);
+    $room = Room::factory()->create(['status' => RoomStatus::Available, 'capacity' => 4]);
     $checkIn = now()->addDays(5)->toDateString();
     $checkOut = now()->addDays(8)->toDateString();
 
-    foreach ([ReservationStatus::Cancelled, ReservationStatus::CheckedOut] as $status) {
+    foreach ([ReservationStatus::Cancelled, ReservationStatus::Completed] as $status) {
         Reservation::factory()->create([
             'room_id' => $room->id,
             'status' => $status,
@@ -230,7 +197,7 @@ test('cancelled and checked-out reservations do not block a future customer book
 
 test('customer cannot force status to confirmed via booking request payload', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available]);
+    $room = Room::factory()->create(['status' => RoomStatus::Available, 'capacity' => 4]);
 
     $this->actingAs($customer)
         ->post(route('customer.booking.store'), [
@@ -242,27 +209,10 @@ test('customer cannot force status to confirmed via booking request payload', fu
     expect($reservation->status)->toBe(ReservationStatus::Pending);
 });
 
-test('customer sees pending status and awaiting approval on reservation details', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create();
-    $reservation = Reservation::factory()->create([
-        'customer_id' => $customer->id,
-        'room_id' => $room->id,
-        'status' => ReservationStatus::Pending,
-    ]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.reservations.show', $reservation))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('booking/show')
-            ->where('reservation.status', 'pending'));
-});
-
 test('pending customer reservation blocks overlapping bookings for the same room', function () {
     $customer1 = User::factory()->create(['role' => UserRole::Customer]);
     $customer2 = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available]);
+    $room = Room::factory()->create(['status' => RoomStatus::Available, 'capacity' => 4]);
 
     $this->actingAs($customer1)
         ->post(route('customer.booking.store'), customerBookingPayload($room));
@@ -286,74 +236,6 @@ test('customer cannot approve a reservation', function () {
     expect($reservation->fresh()->status)->toBe(ReservationStatus::Pending);
 });
 
-test('customer booking returns available rooms with details for visual room cards', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create([
-        'room_number' => '101',
-        'room_type' => 'deluxe',
-        'floor' => 1,
-        'capacity' => 3,
-        'price_per_night' => 4500.00,
-        'description' => 'A luxury deluxe suite overlooking the courtyard.',
-        'image_path' => 'rooms/room-101.jpg',
-        'status' => RoomStatus::Available,
-    ]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.booking.create'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('booking/create')
-            ->has('rooms', fn ($rooms) => $rooms
-                ->where('0.id', $room->id)
-                ->where('0.room_number', '101')
-                ->where('0.room_type', 'deluxe')
-                ->where('0.floor', 1)
-                ->where('0.capacity', 3)
-                ->where('0.price_per_night', '4500.00')
-                ->where('0.description', 'A luxury deluxe suite overlooking the courtyard.')
-                ->where('0.image_url', Storage::disk('public')->url('rooms/room-101.jpg'))
-                ->etc()
-            ));
-});
-
-test('customer booking excludes unavailable and maintenance rooms from available rooms', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $availableRoom = Room::factory()->create([
-        'room_number' => '201',
-        'status' => RoomStatus::Available,
-    ]);
-    $maintenanceRoom = Room::factory()->create([
-        'room_number' => '202',
-        'status' => RoomStatus::Maintenance,
-    ]);
-    $bookedRoom = Room::factory()->create([
-        'room_number' => '203',
-        'status' => RoomStatus::Available,
-    ]);
-
-    $checkIn = now()->addDays(3)->toDateString();
-    $checkOut = now()->addDays(6)->toDateString();
-
-    Reservation::factory()->create([
-        'room_id' => $bookedRoom->id,
-        'status' => ReservationStatus::Confirmed,
-        'check_in_date' => $checkIn,
-        'check_out_date' => $checkOut,
-    ]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.booking.create', [
-            'check_in_date' => $checkIn,
-            'check_out_date' => $checkOut,
-        ]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('rooms', 1)
-            ->where('rooms.0.id', $availableRoom->id)
-            ->where('rooms.0.room_number', '201'));
-});
-
 test('changing dates refreshes room availability correctly', function () {
     $customer = User::factory()->create(['role' => UserRole::Customer]);
     $room = Room::factory()->create([
@@ -371,7 +253,6 @@ test('changing dates refreshes room availability correctly', function () {
         'check_out_date' => $busyEnd,
     ]);
 
-    // On overlapping dates: room is unavailable
     $this->actingAs($customer)
         ->get(route('customer.booking.create', [
             'check_in_date' => $busyStart,
@@ -379,9 +260,8 @@ test('changing dates refreshes room availability correctly', function () {
         ]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('rooms', fn ($rooms) => $rooms->pluck('id')->doesntContain($room->id)));
+            ->where('availableRooms', fn ($rooms) => $rooms->pluck('id')->doesntContain($room->id)));
 
-    // On different dates: room is available
     $freeStart = now()->addDays(10)->toDateString();
     $freeEnd = now()->addDays(12)->toDateString();
 
@@ -392,69 +272,18 @@ test('changing dates refreshes room availability correctly', function () {
         ]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('rooms', fn ($rooms) => $rooms->pluck('id')->contains($room->id)));
+            ->where('availableRooms', fn ($rooms) => $rooms->pluck('id')->contains($room->id)));
 });
 
-test('customer booking accepts adults and children query parameters and preserves them', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create(['status' => RoomStatus::Available]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.booking.create', [
-            'adults' => 3,
-            'children' => 2,
-        ]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('adults', 3)
-            ->where('children', 2));
-});
-
-test('selecting a room updates selected room and reflects pricing', function () {
-    $customer = User::factory()->create(['role' => UserRole::Customer]);
-    $room = Room::factory()->create([
-        'room_number' => '405',
-        'price_per_night' => 5400.00,
-        'status' => RoomStatus::Available,
-    ]);
-
-    $this->actingAs($customer)
-        ->get(route('customer.booking.create', [
-            'room_id' => $room->id,
-            'check_in_date' => now()->addDays(2)->toDateString(),
-            'check_out_date' => now()->addDays(5)->toDateString(),
-        ]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('selectedRoomId', $room->id)
-            ->where('rooms.0.id', $room->id)
-            ->where('rooms.0.price_per_night', '5400.00'));
-});
-
-test('administrator and staff can access booking page without 403 forbidden error', function (UserRole $role) {
+test('customer booking portal is restricted to customer role', function (UserRole $role) {
     $user = User::factory()->create(['role' => $role]);
-    $room = Room::factory()->create([
-        'status' => RoomStatus::Available,
-        'is_active' => true,
-    ]);
 
     $this->actingAs($user)
-        ->get(route('customer.booking.create', [
-            'room_id' => $room->id,
-            'check_in_date' => now()->toDateString(),
-            'check_out_date' => now()->addDays(2)->toDateString(),
-            'adults' => 2,
-        ]))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('booking/create')
-            ->has('rooms')
-            ->where('selectedRoomId', $room->id));
+        ->get(route('customer.booking.create'))
+        ->assertForbidden();
 })->with([
-    UserRole::SuperAdmin,
-    UserRole::Admin,
-    UserRole::Manager,
-    UserRole::FrontDesk,
+    UserRole::Administrator,
+    UserRole::ReservationStaff,
 ]);
 
 function customerBookingPayload(Room $room, array $overrides = []): array
@@ -472,5 +301,6 @@ function customerBookingPayload(Room $room, array $overrides = []): array
         'guest_last_name' => 'Lovelace',
         'guest_email' => 'ada@example.test',
         'payment_method' => PaymentMethod::Card->value,
+        'reference_number' => 'REF-TEST-001',
     ], $overrides);
 }

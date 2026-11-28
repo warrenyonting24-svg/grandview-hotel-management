@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Check, KeyRound, Shield, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, KeyRound, Shield, X } from 'lucide-react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { PageShell } from '@/components/page-shell';
@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { GroupedPermissions } from '@/types';
+import type { GroupedPermissions, PermissionDescriptions } from '@/types';
 
 type Props = {
     groupedPermissions: GroupedPermissions;
+    permissionDescriptions?: PermissionDescriptions;
+    totalPermissionsCount?: number;
 };
 
 type CreateRoleFormData = {
@@ -18,7 +20,11 @@ type CreateRoleFormData = {
     permissions: string[];
 };
 
-export default function RoleCreate({ groupedPermissions }: Props) {
+export default function RoleCreate({
+    groupedPermissions,
+    permissionDescriptions = {},
+    totalPermissionsCount,
+}: Props) {
     const { data, setData, post, processing, errors } = useForm<CreateRoleFormData>({
         name: '',
         permissions: [],
@@ -48,7 +54,16 @@ export default function RoleCreate({ groupedPermissions }: Props) {
         setData('permissions', data.permissions.filter((p) => !groupKeys.has(p)));
     }
 
-    const totalPermissions = Object.values(groupedPermissions).reduce(
+    function selectAllGlobal() {
+        const allKeys = Object.values(groupedPermissions).flatMap((g) => Object.keys(g));
+        setData('permissions', Array.from(new Set(allKeys)));
+    }
+
+    function deselectAllGlobal() {
+        setData('permissions', []);
+    }
+
+    const totalPermissions = totalPermissionsCount ?? Object.values(groupedPermissions).reduce(
         (sum, g) => sum + Object.keys(g).length,
         0,
     );
@@ -60,7 +75,7 @@ export default function RoleCreate({ groupedPermissions }: Props) {
                 <Heading
                     eyebrow="Roles & Permissions"
                     title="Create New Role"
-                    description="Define a custom hotel role and select the granular permissions granted to it."
+                    description="Define a custom hotel departmental role and allocate granular authorization permissions."
                     actions={
                         <Button variant="outline" asChild>
                             <Link href="/roles" className="gap-2">
@@ -74,37 +89,70 @@ export default function RoleCreate({ groupedPermissions }: Props) {
                 <form onSubmit={submit} className="space-y-6">
                     {/* Role Details Card */}
                     <div className="overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-[0_4px_20px_rgba(15,28,46,0.04)]">
-                        <div className="flex items-center gap-3">
-                            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-burgundy/10 text-brand-burgundy">
-                                <Shield className="size-6" />
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-burgundy/10 text-brand-burgundy">
+                                    <Shield className="size-6" />
+                                </div>
+                                <div>
+                                    <h2 className="font-serif text-2xl font-semibold text-foreground">
+                                        Role Definition
+                                    </h2>
+                                    <p className="text-xs text-muted-foreground">
+                                        Specify the identifier and select the permitted operational capabilities.
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <h2 className="font-serif text-2xl font-semibold text-foreground">
-                                    Role Definition
-                                </h2>
-                                <p className="text-xs text-muted-foreground">
-                                    Choose an identifier slug (e.g. night_auditor, concierge, supervisor)
-                                </p>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-full border border-border bg-muted/40 px-3.5 py-1 text-xs font-medium text-foreground">
+                                    <strong className="text-brand-burgundy font-semibold">{data.permissions.length}</strong> of {totalPermissions} selected
+                                </span>
+                                <div className="flex items-center gap-1 border-l border-border pl-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={selectAllGlobal}
+                                        className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                                    >
+                                        <CheckCheck className="size-3.5 mr-1" />
+                                        Select All
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={deselectAllGlobal}
+                                        className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                                    >
+                                        <X className="size-3.5 mr-1" />
+                                        Clear All
+                                    </Button>
+                                </div>
                             </div>
                         </div>
 
                         <div className="mt-6 max-w-md space-y-2">
                             <Label htmlFor="role_name" className="text-sm font-medium text-foreground">
-                                Role Slug / Name
+                                Role Name / Title
                             </Label>
                             <Input
                                 id="role_name"
                                 value={data.name}
                                 onChange={(e) => setData('name', e.target.value)}
-                                placeholder="e.g. concierge_lead"
+                                placeholder="e.g. Concierge Supervisor"
                                 className="h-11"
                             />
+                            <p className="text-[11px] text-muted-foreground">
+                                Choose a clear departmental title. System roles like Super Admin, Manager, and Front Desk are reserved.
+                            </p>
                             <InputError message={errors.name} />
                         </div>
                         <InputError message={errors.permissions} />
                     </div>
 
-                    {/* Permission Groups */}
+                    {/* Functional Permission Groups */}
                     <div className="space-y-6">
                         {Object.entries(groupedPermissions).map(([domain, permissions]) => {
                             const groupKeys = Object.keys(permissions);
@@ -118,13 +166,17 @@ export default function RoleCreate({ groupedPermissions }: Props) {
                                     className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_4px_20px_rgba(15,28,46,0.04)]"
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-brand-ivory-deep/40 px-6 py-3.5">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2.5">
                                             <KeyRound className="size-4 text-brand-burgundy" />
                                             <h3 className="font-serif text-lg font-medium text-foreground">
                                                 {domain}
                                             </h3>
-                                            <span className="text-xs text-muted-foreground">
-                                                ({selectedInGroup}/{groupKeys.length})
+                                            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                                                selectedInGroup > 0
+                                                    ? 'bg-brand-burgundy/10 text-brand-burgundy'
+                                                    : 'bg-muted text-muted-foreground'
+                                            }`}>
+                                                {selectedInGroup} of {groupKeys.length} selected
                                             </span>
                                         </div>
 
@@ -134,18 +186,20 @@ export default function RoleCreate({ groupedPermissions }: Props) {
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => selectAllGroup(permissions)}
-                                                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                                className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                                             >
-                                                <Check className="mr-1 size-3" /> Select All
+                                                <Check className="mr-1 size-3 text-emerald-600 dark:text-emerald-400" />
+                                                Select All
                                             </Button>
                                             <Button
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => deselectAllGroup(permissions)}
-                                                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                                className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                                             >
-                                                <X className="mr-1 size-3" /> Clear
+                                                <X className="mr-1 size-3 text-muted-foreground" />
+                                                Clear
                                             </Button>
                                         </div>
                                     </div>
@@ -153,28 +207,31 @@ export default function RoleCreate({ groupedPermissions }: Props) {
                                     <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
                                         {Object.entries(permissions).map(([permKey, permLabel]) => {
                                             const isChecked = data.permissions.includes(permKey);
+                                            const description = permissionDescriptions[permKey];
 
                                             return (
                                                 <label
                                                     key={permKey}
-                                                    className={`flex items-start gap-3 rounded-xl border p-3 transition-colors cursor-pointer ${
+                                                    className={`flex items-start gap-3 rounded-xl border p-3.5 transition-all cursor-pointer ${
                                                         isChecked
-                                                            ? 'border-brand-burgundy/40 bg-brand-burgundy/5 text-foreground'
+                                                            ? 'border-brand-burgundy/40 bg-brand-burgundy/5 text-foreground shadow-sm'
                                                             : 'border-border/70 bg-card hover:bg-muted/30 text-muted-foreground'
                                                     }`}
                                                 >
                                                     <Checkbox
                                                         checked={isChecked}
                                                         onCheckedChange={() => togglePermission(permKey)}
-                                                        className="mt-0.5"
+                                                        className="mt-0.5 data-[state=checked]:bg-brand-burgundy data-[state=checked]:border-brand-burgundy"
                                                     />
-                                                    <div className="space-y-0.5 min-w-0">
-                                                        <span className="text-xs font-medium text-foreground block">
+                                                    <div className="space-y-1 min-w-0">
+                                                        <span className="text-xs font-semibold text-foreground block leading-tight">
                                                             {permLabel}
                                                         </span>
-                                                        <span className="font-mono text-[10px] text-muted-foreground block truncate">
-                                                            {permKey}
-                                                        </span>
+                                                        {description && (
+                                                            <p className="text-[11px] leading-relaxed text-muted-foreground line-clamp-2">
+                                                                {description}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 </label>
                                             );
@@ -188,15 +245,19 @@ export default function RoleCreate({ groupedPermissions }: Props) {
                     {/* Submit Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-[0_4px_20px_rgba(15,28,46,0.04)]">
                         <span className="text-xs text-muted-foreground">
-                            {data.permissions.length} of {totalPermissions} permissions selected
+                            The newly created role will immediately become available in the staff provisioning directory.
                         </span>
                         <div className="flex items-center gap-3">
                             <Button type="button" variant="outline" asChild>
                                 <Link href="/roles">Cancel</Link>
                             </Button>
-                            <Button type="submit" disabled={processing} className="gap-2">
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="gap-2 bg-brand-burgundy text-white hover:bg-brand-burgundy/90"
+                            >
                                 {processing && <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-                                Create Role
+                                Create Custom Role
                             </Button>
                         </div>
                     </div>

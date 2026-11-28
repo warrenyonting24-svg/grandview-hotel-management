@@ -34,26 +34,24 @@ export function formatDateRange(from?: string | null, to?: string | null): strin
     return `${formatShortDate(from)} → ${formatShortDate(to)}`;
 }
 
-export function titleize(value: string): string {
-    return value
+export function titleize(value: string | { name?: string; slug?: string } | null | undefined): string {
+    if (!value) {
+        return '';
+    }
+
+    const str = typeof value === 'string' ? value : (value.name ?? value.slug ?? '');
+
+    return str
         .replace(/[-_]/g, ' ')
         .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function formatRoleLabel(role: string): string {
     switch (role) {
-        case 'super_admin':
-            return 'Super Admin';
-        case 'admin':
-            return 'Admin';
-        case 'manager':
-            return 'Manager';
-        case 'front_desk':
-            return 'Front Desk';
-        case 'housekeeping':
-            return 'Housekeeping';
-        case 'finance':
-            return 'Finance';
+        case 'administrator':
+            return 'Administrator';
+        case 'reservation_staff':
+            return 'Reservation Staff';
         case 'customer':
             return 'Customer';
         default:

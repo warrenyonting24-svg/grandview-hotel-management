@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\User;
 use App\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -11,17 +10,12 @@ use Illuminate\Validation\Validator;
 
 class StoreStaffRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
-        return $this->user()?->can('staff.create') || $this->user()?->can('users.create') ?? false;
+        return $this->user()?->can('staff.create') ?? false;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -35,47 +29,44 @@ class StoreStaffRequest extends FormRequest
             'role' => ['required', Rule::in($allowedRoles)],
             'is_active' => ['boolean'],
             'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['string'],
+            'permissions.*' => ['string', 'exists:permissions,name'],
         ];
     }
 
-    /**
-     * Configure the validator instance.
-     */
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $validator) {
-            if ($this->input('role') === UserRole::SuperAdmin->value) {
-                if (! $this->user()?->isSuperAdmin()) {
-                    $validator->errors()->add('role', 'Only the Super Administrator may assign privileged roles.');
+        $validator->after(function (Validator $validator): void {
+            $actor = $this->user();
 
-                    return;
-                }
+            if (! $actor) {
+                return;
+            }
 
-                if (User::where('role', UserRole::SuperAdmin)->exists()) {
-                    $validator->errors()->add('role', 'Only one Super Administrator account is permitted in the system.');
+            if ($this->input('role') === UserRole::Administrator->value && ! $actor->isAdministrator()) {
+                $validator->errors()->add('role', 'Only an Administrator may assign the Administrator role.');
+            }
+
+            if (! $actor->isAdministrator() && $this->has('permissions') && is_array($this->input('permissions'))) {
+                $actorPerms = $actor->getAllPermissions()->pluck('name')->all();
+                $forbidden = array_diff($this->input('permissions'), $actorPerms);
+                if (! empty($forbidden)) {
+                    $validator->errors()->add('permissions', 'You cannot grant permissions that are not assigned to your own account.');
                 }
             }
         });
     }
 
     /**
-     * Get the allowed role values for the requesting user.
-     *
      * @return list<string>
      */
     private function allowedRoles(): array
     {
-        if ($this->user()?->isSuperAdmin()) {
+        if ($this->user()?->isAdministrator()) {
             return array_map(fn (UserRole $role) => $role->value, UserRole::activeCases());
         }
 
         return [
-            UserRole::Manager->value,
-            UserRole::FrontDesk->value,
-            UserRole::Housekeeping->value,
-            UserRole::Finance->value,
-            UserRole::Admin->value,
+            UserRole::ReservationStaff->value,
             UserRole::Customer->value,
         ];
     }

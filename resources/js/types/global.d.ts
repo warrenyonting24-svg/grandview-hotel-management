@@ -12,10 +12,11 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
-            frontDeskCounts?: {
-                arrivals: number;
-                departures: number;
+            bookingCounts?: {
+                pending_reservations: number;
+                pending_verifications: number;
             } | null;
+            hotelSettings?: Record<string, string | null>;
             [key: string]: unknown;
         };
     }

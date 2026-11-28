@@ -52,11 +52,8 @@ class PaymentVerificationController extends Controller
 
         $verifiers = User::query()
             ->whereIn('role', [
-                UserRole::SuperAdmin,
-                UserRole::Admin,
-                UserRole::Manager,
-                UserRole::Finance,
-                UserRole::FrontDesk,
+                UserRole::Administrator,
+                UserRole::ReservationStaff,
             ])
             ->orderBy('name')
             ->get(['id', 'name', 'role']);
@@ -76,13 +73,7 @@ class PaymentVerificationController extends Controller
         ];
 
         $user = $request->user();
-        $canVerify = $user && ($user->can('payment.verify') || in_array($user->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-            UserRole::Manager,
-            UserRole::Finance,
-            UserRole::FrontDesk,
-        ], true));
+        $canVerify = $user && $user->can('payment.verify');
 
         return Inertia::render('payments/verifications/index', [
             'verifications' => $verifications,
@@ -102,13 +93,7 @@ class PaymentVerificationController extends Controller
     public function approve(Request $request, PaymentVerification $verification): RedirectResponse
     {
         $user = $request->user();
-        if (! $user || (! $user->can('payment.verify') && ! in_array($user->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-            UserRole::Manager,
-            UserRole::Finance,
-            UserRole::FrontDesk,
-        ], true))) {
+        if (! $user || ! $user->can('payment.verify')) {
             abort(403, 'Unauthorized to verify payments.');
         }
 
@@ -192,13 +177,7 @@ class PaymentVerificationController extends Controller
     public function reject(Request $request, PaymentVerification $verification): RedirectResponse
     {
         $user = $request->user();
-        if (! $user || (! $user->can('payment.verify') && ! in_array($user->role, [
-            UserRole::SuperAdmin,
-            UserRole::Admin,
-            UserRole::Manager,
-            UserRole::Finance,
-            UserRole::FrontDesk,
-        ], true))) {
+        if (! $user || ! $user->can('payment.verify')) {
             abort(403, 'Unauthorized to reject payment verifications.');
         }
 
