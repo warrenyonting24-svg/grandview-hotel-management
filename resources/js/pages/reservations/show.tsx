@@ -475,7 +475,7 @@ export default function ShowReservation({
                         </p>
                         {reservation.room?.room_type && (
                             <p className="text-muted-foreground text-xs capitalize">
-                                {reservation.room.room_type}
+                                {titleize(reservation.room.room_type)}
                             </p>
                         )}
                     </div>
@@ -882,7 +882,7 @@ export default function ShowReservation({
                                     <div>
                                         <dt className="text-muted-foreground text-xs">Room Type</dt>
                                         <dd className="mt-0.5 font-medium capitalize">
-                                            {reservation.room.room_type}
+                                            {titleize(reservation.room.room_type) || '—'}
                                         </dd>
                                     </div>
                                     <div>
@@ -971,7 +971,7 @@ export default function ShowReservation({
                                             </span>
                                             {move.to_room?.room_type && (
                                                 <span className="text-xs text-muted-foreground capitalize">
-                                                    ({move.to_room.room_type})
+                                                    ({titleize(move.to_room.room_type)})
                                                 </span>
                                             )}
                                         </div>

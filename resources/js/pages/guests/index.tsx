@@ -191,8 +191,8 @@ export default function Guests({
                         />
                     ) : (
                         <>
-                    <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card shadow-sm md:block">
-                    <DataTable minWidthClass="min-w-[760px]">
+                    <div className="hidden md:block">
+                    <DataTable minWidthClass="min-w-[720px]">
                         <DataTableHead>
                             <DataTh>Guest</DataTh>
                             <DataTh>Email</DataTh>

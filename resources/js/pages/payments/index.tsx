@@ -533,18 +533,18 @@ export default function PaymentsIndex({
                         <>
                             {/* Desktop Table */}
                             <div className="hidden overflow-x-auto rounded-xl border border-border/80 bg-card shadow-xs md:block">
-                                <table className="w-full min-w-[850px] border-collapse text-left text-sm">
+                                <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                                     <thead>
                                         <tr className="border-b border-border/80 bg-muted/40 text-[11px] font-semibold tracking-wider text-[#8C6D27] dark:text-[#D8B56D] uppercase">
-                                            <th className="px-4 py-3.5">Payment Ref</th>
-                                            <th className="px-4 py-3.5">Guest</th>
-                                            <th className="px-4 py-3.5">Reservation</th>
-                                            <th className="px-4 py-3.5 text-right">Amount (₱)</th>
-                                            <th className="px-4 py-3.5">Method</th>
-                                            <th className="px-4 py-3.5">Date</th>
-                                            <th className="px-4 py-3.5">Status</th>
-                                            <th className="px-4 py-3.5">Recorded By</th>
-                                            <th className="px-4 py-3.5 text-right">Actions</th>
+                                            <th className="whitespace-nowrap px-3 py-3">Payment Ref</th>
+                                            <th className="px-3 py-3">Guest</th>
+                                            <th className="whitespace-nowrap px-3 py-3">Reservation</th>
+                                            <th className="whitespace-nowrap px-3 py-3 text-right">Amount (₱)</th>
+                                            <th className="whitespace-nowrap px-3 py-3">Method</th>
+                                            <th className="whitespace-nowrap px-3 py-3">Date</th>
+                                            <th className="whitespace-nowrap px-3 py-3">Status</th>
+                                            <th className="px-3 py-3">Recorded By</th>
+                                            <th className="whitespace-nowrap px-3 py-3 text-right">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/60">
@@ -554,11 +554,11 @@ export default function PaymentsIndex({
                                                 className="transition-colors hover:bg-muted/30 group"
                                             >
                                                 {/* Payment Reference */}
-                                                <td className="px-4 py-3.5">
+                                                <td className="whitespace-nowrap px-3 py-3">
                                                     <div className="flex items-center gap-1.5">
                                                         <Link
                                                             href={show(payment.id)}
-                                                            className="font-mono text-sm font-semibold text-foreground group-hover:text-[#851638] dark:group-hover:text-[#D8B56D] transition-colors"
+                                                            className="whitespace-nowrap font-mono text-sm font-semibold text-foreground group-hover:text-[#851638] dark:group-hover:text-[#D8B56D] transition-colors"
                                                         >
                                                             {payment.payment_number}
                                                         </Link>
@@ -643,12 +643,12 @@ export default function PaymentsIndex({
                                                 </td>
 
                                                 {/* Amount */}
-                                                <td className="px-4 py-3.5 text-right font-serif text-base font-semibold tabular-nums text-foreground">
+                                                <td className="whitespace-nowrap px-3 py-3 text-right font-serif text-base font-semibold tabular-nums text-foreground">
                                                     {formatCurrency(payment.amount)}
                                                 </td>
 
                                                 {/* Method */}
-                                                <td className="px-4 py-3.5 text-xs text-muted-foreground">
+                                                <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                                                     <span className="inline-flex items-center gap-1 rounded bg-muted/60 px-2 py-0.8 text-xs font-medium text-foreground border border-border/60">
                                                         <CreditCard className="size-3 text-[#8C6D27] dark:text-[#D8B56D]" />
                                                         {payment.payment_method_label}
@@ -656,17 +656,17 @@ export default function PaymentsIndex({
                                                 </td>
 
                                                 {/* Payment Date */}
-                                                <td className="px-4 py-3.5 text-xs text-muted-foreground">
+                                                <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">
                                                     {formatDate(payment.payment_date)}
                                                 </td>
 
                                                 {/* Status */}
-                                                <td className="px-4 py-3.5">
+                                                <td className="whitespace-nowrap px-3 py-3">
                                                     <PaymentStatusBadge status={payment.status} />
                                                 </td>
 
                                                 {/* Recorded By */}
-                                                <td className="px-4 py-3.5 text-xs text-muted-foreground">
+                                                <td className="px-3 py-3 text-xs text-muted-foreground">
                                                     {payment.recorded_by?.name ? (
                                                         <span className="font-medium text-foreground">
                                                             {payment.recorded_by.name}
@@ -677,7 +677,7 @@ export default function PaymentsIndex({
                                                 </td>
 
                                                 {/* Actions */}
-                                                <td className="px-4 py-3.5 text-right">
+                                                <td className="whitespace-nowrap px-3 py-3 text-right">
                                                     <div className="flex items-center justify-end gap-1.5">
                                                         <Button
                                                             variant="outline"

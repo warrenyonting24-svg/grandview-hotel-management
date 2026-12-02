@@ -60,14 +60,12 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
     return (
-        <div className="mx-auto w-full max-w-[1280px] space-y-6 p-4 sm:p-6 lg:p-8">
-            <div className="border-b border-white/5 pb-4">
-                <Heading
-                    eyebrow="ACCOUNT"
-                    title="Settings"
-                    description="Manage your profile, security, and preferences for the hotel operations team."
-                />
-            </div>
+        <div className="w-full min-w-0 space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <Heading
+                eyebrow="ACCOUNT"
+                title="Settings"
+                description="Manage your profile, security, and preferences for the hotel operations team."
+            />
 
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
                 {/* Secondary Settings Navigation */}

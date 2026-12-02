@@ -26,17 +26,23 @@ export default function AdminSettings({ settings, canUpdate }: Props) {
         <>
             <Head title="System Settings — Grandview Hotel & Suites" />
 
-            <PageShell narrow className="space-y-6">
-                <div>
-                    <h1 className="font-serif text-3xl font-semibold">System Settings</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
+            <PageShell className="space-y-6">
+                <div className="border-b border-border/70 pb-5">
+                    <p className="text-[10px] font-semibold tracking-[0.24em] text-brand-gold-text uppercase">
+                        Administration
+                    </p>
+                    <h1 className="mt-1.5 font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+                        System Settings
+                    </h1>
+                    <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
                         Configure hotel details, booking policies, and customer payment instructions.
                     </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-                        <h2 className="font-serif text-xl font-semibold">Hotel Profile &amp; Contact</h2>
+                    <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+                        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+                            <h2 className="font-serif text-xl font-semibold">Hotel Profile &amp; Contact</h2>
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                                 <label className="text-sm font-medium">Hotel Name</label>
@@ -104,9 +110,9 @@ export default function AdminSettings({ settings, canUpdate }: Props) {
                         </div>
                     </div>
 
-                    <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-                        <h2 className="font-serif text-xl font-semibold">Booking Rules &amp; Policies</h2>
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+                            <h2 className="font-serif text-xl font-semibold">Booking Rules &amp; Policies</h2>
+                            <div className="grid gap-4 sm:grid-cols-2 items-end">
                             <div>
                                 <label className="text-sm font-medium">Check-in Time</label>
                                 <input
@@ -183,6 +189,7 @@ export default function AdminSettings({ settings, canUpdate }: Props) {
                                 disabled={!canUpdate}
                                 className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                             />
+                        </div>
                         </div>
                     </div>
 

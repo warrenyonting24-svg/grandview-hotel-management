@@ -421,7 +421,7 @@ export default function ReservationsIndex({
                                     setStatus(e.target.value);
                                     applyFilters(search, e.target.value, checkInDate);
                                 }}
-                                className="h-10 min-w-36 text-xs bg-background/50 border-border"
+                                className="h-10 w-36 text-xs bg-background/50 border-border"
                                 aria-label="Filter by reservation status"
                             >
                                 <option value="">All Statuses</option>
@@ -523,35 +523,32 @@ export default function ReservationsIndex({
                     ) : (
                         <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-2xs">
                             {/* Desktop Data-Dense Table */}
-                            <div className="hidden overflow-x-auto md:block">
+                            <div className="hidden md:block">
                                 <table className="w-full text-left text-xs">
                                     <thead className="border-b border-border/80 bg-muted/40 font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3.5 font-semibold text-[11px] uppercase tracking-wider">
+                                            <th className="px-2.5 py-3 font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">
                                                 Reservation
                                             </th>
-                                            <th className="px-4 py-3.5 font-semibold text-[11px] uppercase tracking-wider">
+                                            <th className="px-2.5 py-3 font-semibold text-[11px] uppercase tracking-wider">
                                                 Guest Details
                                             </th>
-                                            <th className="px-4 py-3.5 font-semibold text-[11px] uppercase tracking-wider">
+                                            <th className="px-2.5 py-3 font-semibold text-[11px] uppercase tracking-wider">
                                                 Assigned Room
                                             </th>
-                                            <th className="px-4 py-3.5 font-semibold text-[11px] uppercase tracking-wider">
+                                            <th className="px-2.5 py-3 font-semibold text-[11px] uppercase tracking-wider">
                                                 Stay Dates &amp; Duration
                                             </th>
-                                            <th className="px-4 py-3.5 font-semibold text-[11px] uppercase tracking-wider">
+                                            <th className="px-2.5 py-3 font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">
                                                 Status
                                             </th>
-                                            <th className="px-4 py-3.5 text-right font-semibold text-[11px] uppercase tracking-wider">
-                                                Total
+                                            <th className="px-2.5 py-3 text-right font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">
+                                                Total Amount
                                             </th>
-                                            <th className="px-4 py-3.5 text-right font-semibold text-[11px] uppercase tracking-wider">
-                                                Paid
+                                            <th className="px-2.5 py-3 text-right font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">
+                                                Payment / Balance
                                             </th>
-                                            <th className="px-4 py-3.5 text-right font-semibold text-[11px] uppercase tracking-wider">
-                                                Balance
-                                            </th>
-                                            <th className="px-4 py-3.5 text-right font-semibold text-[11px] uppercase tracking-wider">
+                                            <th className="px-2.5 py-3 text-right font-semibold text-[11px] uppercase tracking-wider whitespace-nowrap">
                                                 Actions
                                             </th>
                                         </tr>
@@ -565,15 +562,14 @@ export default function ReservationsIndex({
                                             const guestFullName = res.guest
                                                 ? `${res.guest.first_name} ${res.guest.last_name}`
                                                 : 'Guest';
-                                            const roomLabel = res.room ? `Room ${res.room.room_number}` : 'unassigned room';
 
                                             return (
                                                 <tr
                                                     key={res.id}
                                                     className="hover:bg-muted/30 transition-colors group"
                                                 >
-                                                    {/* Confirmation Number */}
-                                                    <td className="px-4 py-3.5 align-middle">
+                                                    {/* Reservation Reference */}
+                                                    <td className="px-2.5 py-3 align-middle whitespace-nowrap">
                                                         <div className="flex flex-col">
                                                             <Link
                                                                 href={show(res)}
@@ -588,16 +584,16 @@ export default function ReservationsIndex({
                                                     </td>
 
                                                     {/* Guest Details */}
-                                                    <td className="px-4 py-3.5 align-middle">
-                                                        <div className="flex items-center gap-2.5">
-                                                            <div className="size-7 rounded-full bg-brand-burgundy/15 text-brand-burgundy dark:text-rose-300 font-serif font-bold text-xs flex items-center justify-center shrink-0 border border-brand-burgundy/25">
+                                                    <td className="px-2.5 py-3 align-middle">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="hidden 2xl:flex size-7 rounded-full bg-brand-burgundy/15 text-brand-burgundy dark:text-rose-300 font-serif font-bold text-xs items-center justify-center shrink-0 border border-brand-burgundy/25">
                                                                 {res.guest?.first_name?.charAt(0) ?? 'G'}
                                                             </div>
-                                                            <div className="min-w-0 max-w-[200px]">
+                                                            <div className="min-w-0 max-w-[160px] 2xl:max-w-[210px]">
                                                                 <div className="font-semibold text-foreground truncate">
                                                                     {guestFullName}
                                                                 </div>
-                                                                <div className="text-[11px] text-muted-foreground truncate">
+                                                                <div className="text-[11px] text-muted-foreground truncate" title={res.guest?.email || res.guest?.phone || undefined}>
                                                                     {res.guest?.email || res.guest?.phone || '—'}
                                                                 </div>
                                                             </div>
@@ -605,19 +601,19 @@ export default function ReservationsIndex({
                                                     </td>
 
                                                     {/* Assigned Room */}
-                                                    <td className="px-4 py-3.5 align-middle">
+                                                    <td className="px-2.5 py-3 align-middle">
                                                         {res.room ? (
-                                                            <div className="flex items-center gap-2.5">
+                                                            <div className="flex items-center gap-2">
                                                                 <RoomImage
                                                                     src={res.room.image_url}
                                                                     alt={`Room ${res.room.room_number}`}
-                                                                    className="aspect-[4/3] w-10 shrink-0 rounded-md border border-border/80 object-cover shadow-2xs"
+                                                                    className="hidden 2xl:block aspect-[4/3] w-9 shrink-0 rounded-md border border-border/80 object-cover shadow-2xs"
                                                                 />
-                                                                <div>
-                                                                    <div className="font-serif font-bold text-foreground">
+                                                                <div className="min-w-0">
+                                                                    <div className="font-serif font-bold text-foreground whitespace-nowrap">
                                                                         Room {res.room.room_number}
                                                                     </div>
-                                                                    <div className="text-muted-foreground text-[10px] capitalize">
+                                                                    <div className="text-muted-foreground text-[10px] capitalize truncate">
                                                                         {titleize(res.room.room_type)}
                                                                     </div>
                                                                 </div>
@@ -633,7 +629,7 @@ export default function ReservationsIndex({
                                                     </td>
 
                                                     {/* Stay Dates & Duration */}
-                                                    <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                                                    <td className="px-2.5 py-3 align-middle whitespace-nowrap">
                                                         <div className="font-medium text-foreground">
                                                             {formatDate(res.check_in_date)} → {formatDate(res.check_out_date)}
                                                         </div>
@@ -643,12 +639,37 @@ export default function ReservationsIndex({
                                                         </div>
                                                     </td>
 
-                                                    {/* Reservation Status & Payment Pill */}
-                                                    <td className="px-4 py-3.5 align-middle">
-                                                        <div className="flex flex-col items-start gap-1">
-                                                            <ReservationStatusBadge status={res.status} dot={true} />
+                                                    {/* Reservation Status */}
+                                                    <td className="px-2.5 py-3 align-middle whitespace-nowrap">
+                                                        <ReservationStatusBadge status={res.status} dot={true} />
+                                                    </td>
 
-                                                            {/* Payment Status Pill */}
+                                                    {/* Total Amount */}
+                                                    <td className="px-2.5 py-3 text-right align-middle whitespace-nowrap">
+                                                        <div className="font-mono font-medium tabular-nums text-foreground">
+                                                            {formatCurrency(totalAmount)}
+                                                        </div>
+                                                        {totalPaid > 0 && !isPaid && (
+                                                            <div className="text-[10px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                                                Paid {formatCurrency(totalPaid)}
+                                                            </div>
+                                                        )}
+                                                    </td>
+
+                                                    {/* Payment Status / Balance */}
+                                                    <td className="px-2.5 py-3 text-right align-middle whitespace-nowrap">
+                                                        <div className="flex flex-col items-end gap-1">
+                                                            {isPaid ? (
+                                                                <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                                                    <Check className="size-3" />
+                                                                    ₱0.00
+                                                                </span>
+                                                            ) : (
+                                                                <span className="font-serif font-bold text-xs tabular-nums text-brand-burgundy dark:text-[#E2829D]">
+                                                                    {formatCurrency(remaining)} due
+                                                                </span>
+                                                            )}
+
                                                             {res.payment_status === 'paid' && (
                                                                 <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                                                                     <Check className="size-2.5" />
@@ -674,78 +695,33 @@ export default function ReservationsIndex({
                                                         </div>
                                                     </td>
 
-                                                    {/* Total Amount */}
-                                                    <td className="px-4 py-3.5 text-right align-middle font-mono font-medium tabular-nums text-foreground">
-                                                        {formatCurrency(totalAmount)}
-                                                    </td>
-
-                                                    {/* Total Paid */}
-                                                    <td className="px-4 py-3.5 text-right align-middle font-mono font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
-                                                        {formatCurrency(totalPaid)}
-                                                    </td>
-
-                                                    {/* Outstanding Balance */}
-                                                    <td className="px-4 py-3.5 text-right align-middle">
-                                                        {isPaid ? (
-                                                            <div className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                                                                <Check className="size-3" />
-                                                                ₱0.00
-                                                            </div>
-                                                        ) : (
-                                                            <div className="flex flex-col items-end">
-                                                                <span className="font-serif font-bold text-xs tabular-nums text-brand-burgundy dark:text-[#E2829D]">
-                                                                    {formatCurrency(remaining)}
-                                                                </span>
-                                                                <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
-                                                                    Due
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                    </td>
-
                                                     {/* Row Actions */}
-                                                    <td className="px-4 py-3.5 text-right align-middle whitespace-nowrap">
-                                                        <div className="flex items-center justify-end gap-1.5">
-                                                            {/* Primary Contextual Action Button */}
-                                                            {canManage && res.status === 'pending' && (
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    disabled={approvingId === res.id}
-                                                                    onClick={() => handleApprove(res.id)}
-                                                                    className="h-8 text-xs px-2.5 bg-brand-burgundy text-white hover:bg-brand-burgundy-hover shadow-2xs font-medium gap-1"
-                                                                    aria-label={`Approve booking ${res.reservation_number}`}
-                                                                >
-                                                                    {approvingId === res.id ? (
-                                                                        <Loader2 className="size-3 animate-spin text-[#C8A96B]" />
-                                                                    ) : (
-                                                                        <CheckCircle className="size-3 text-[#C8A96B]" />
-                                                                    )}
-                                                                    {approvingId === res.id ? 'Approving…' : 'Approve'}
-                                                                </Button>
-                                                            )}
-
-                                                            {/* Quick View Button */}
+                                                    <td className="px-2.5 py-3 text-right align-middle whitespace-nowrap">
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            {/* Eye / View Details Button */}
                                                             <Button
                                                                 variant="outline"
-                                                                size="sm"
-                                                                className="h-8 text-xs px-2.5 gap-1 hover:bg-muted/50"
+                                                                size="icon"
+                                                                className="size-8 hover:bg-muted/50"
                                                                 asChild
                                                             >
-                                                                <Link href={show(res)}>
+                                                                <Link
+                                                                    href={show(res)}
+                                                                    title={`View ${res.reservation_number}`}
+                                                                    aria-label={`View reservation ${res.reservation_number}`}
+                                                                >
                                                                     <Eye className="size-3.5 text-muted-foreground" />
-                                                                    View
                                                                 </Link>
                                                             </Button>
 
-                                                            {/* Overflow Actions Menu */}
+                                                            {/* Three-Dot Overflow Menu */}
                                                             <DropdownMenu>
                                                                 <DropdownMenuTrigger asChild>
                                                                     <Button
                                                                         variant="ghost"
-                                                                        size="sm"
-                                                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-                                                                        aria-label="More actions"
+                                                                        size="icon"
+                                                                        className="size-8 text-muted-foreground hover:text-foreground"
+                                                                        aria-label={`Actions for ${res.reservation_number}`}
                                                                     >
                                                                         <MoreHorizontal className="size-4" />
                                                                     </Button>
@@ -757,6 +733,21 @@ export default function ReservationsIndex({
                                                                             View Details
                                                                         </Link>
                                                                     </DropdownMenuItem>
+
+                                                                    {canManage && res.status === 'pending' && (
+                                                                        <DropdownMenuItem
+                                                                            disabled={approvingId === res.id}
+                                                                            onClick={() => handleApprove(res.id)}
+                                                                            className="gap-2 text-xs font-medium text-brand-burgundy dark:text-[#E2829D]"
+                                                                        >
+                                                                            {approvingId === res.id ? (
+                                                                                <Loader2 className="size-3.5 animate-spin" />
+                                                                            ) : (
+                                                                                <CheckCircle className="size-3.5" />
+                                                                            )}
+                                                                            {approvingId === res.id ? 'Approving…' : 'Approve Reservation'}
+                                                                        </DropdownMenuItem>
+                                                                    )}
 
                                                                     {canManage &&
                                                                         !['cancelled', 'completed'].includes(res.status) && (

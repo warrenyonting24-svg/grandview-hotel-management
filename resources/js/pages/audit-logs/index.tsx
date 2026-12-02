@@ -3,15 +3,18 @@ import {
     Activity,
     AlertCircle,
     Calendar,
+    Check,
     CheckCircle2,
     ChevronDown,
     Clock,
+    Copy,
     CreditCard,
     Eye,
     Filter,
     HelpCircle,
     Info,
     Laptop,
+    MoreHorizontal,
     RotateCcw,
     Search,
     Shield,
@@ -38,6 +41,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -98,6 +107,17 @@ export default function AuditLogsPage({
     const [action, setAction] = useState(filters.action || 'all');
     const [userId, setUserId] = useState(filters.user_id || 'all');
     const [startDate, setStartDate] = useState(filters.start_date || '');
+    const [copiedLogId, setCopiedLogId] = useState<number | null>(null);
+
+    function copyActivityReference(logId: number, reference: string) {
+        if (typeof navigator !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard.writeText(reference).catch(() => {});
+        }
+        setCopiedLogId(logId);
+        window.setTimeout(() => {
+            setCopiedLogId((prev) => (prev === logId ? null : prev));
+        }, 1800);
+    }
     const [endDate, setEndDate] = useState(filters.end_date || '');
 
     const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
@@ -367,16 +387,16 @@ export default function AuditLogsPage({
 
                 {/* Activity History Table */}
                 <div className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm text-foreground">
+                    <div className="hidden md:block">
+                        <table className="w-full text-left text-xs text-foreground">
                             <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-[#8C6D27] dark:text-[#D8B56D]">
                                 <tr>
-                                    <th scope="col" className="px-5 py-3.5">Date & Time</th>
-                                    <th scope="col" className="px-5 py-3.5">Staff Member</th>
-                                    <th scope="col" className="px-5 py-3.5">Activity</th>
-                                    <th scope="col" className="px-5 py-3.5">Affected Record</th>
-                                    <th scope="col" className="px-5 py-3.5">Result</th>
-                                    <th scope="col" className="px-5 py-3.5 text-right">Details</th>
+                                    <th scope="col" className="px-3 py-3 whitespace-nowrap">Date &amp; Time</th>
+                                    <th scope="col" className="px-3 py-3">User</th>
+                                    <th scope="col" className="px-3 py-3">Activity</th>
+                                    <th scope="col" className="px-3 py-3">Related Record</th>
+                                    <th scope="col" className="px-3 py-3 whitespace-nowrap">Status</th>
+                                    <th scope="col" className="px-3 py-3 text-right whitespace-nowrap">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
@@ -413,6 +433,7 @@ export default function AuditLogsPage({
                                         const humanAction = getHumanAction(log);
                                         const description = getHumanDescription(log);
                                         const affectedRecord = getAffectedRecord(log);
+                                        const referenceValue = affectedRecord.reference || `LOG-${log.id}`;
 
                                         return (
                                             <tr
@@ -424,7 +445,7 @@ export default function AuditLogsPage({
                                                 }}
                                             >
                                                 {/* Date & Time */}
-                                                <td className="px-5 py-4 whitespace-nowrap text-xs">
+                                                <td className="px-3 py-3 whitespace-nowrap text-xs align-middle">
                                                     <div className="font-medium text-foreground">
                                                         {formatDate(log.created_at)}
                                                     </div>
@@ -433,59 +454,59 @@ export default function AuditLogsPage({
                                                     </div>
                                                 </td>
 
-                                                {/* Staff Member */}
-                                                <td className="px-5 py-4 whitespace-nowrap">
+                                                {/* User */}
+                                                <td className="px-3 py-3 align-middle">
                                                     {log.user ? (
-                                                        <div className="flex items-center gap-2.5">
-                                                            <Avatar className="h-8 w-8 border border-border/80">
-                                                                <AvatarFallback className="bg-brand-burgundy/10 text-brand-burgundy dark:bg-brand-burgundy/20 dark:text-rose-300 font-semibold text-xs">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <Avatar className="hidden 2xl:flex h-7 w-7 shrink-0 border border-border/80">
+                                                                <AvatarFallback className="bg-brand-burgundy/10 text-brand-burgundy dark:bg-brand-burgundy/20 dark:text-rose-300 font-semibold text-[11px]">
                                                                     {getInitials(log.user.name)}
                                                                 </AvatarFallback>
                                                             </Avatar>
-                                                            <div>
-                                                                <div className="font-medium text-foreground text-xs">
+                                                            <div className="min-w-0 max-w-[140px] 2xl:max-w-[190px]">
+                                                                <div className="font-medium text-foreground text-xs truncate">
                                                                     {log.user.name}
                                                                 </div>
-                                                                <div className="text-[11px] text-muted-foreground">
+                                                                <div className="text-[11px] text-muted-foreground truncate">
                                                                     {log.user.role_label || getFormattedRole(log.user.role)}
                                                                 </div>
                                                             </div>
                                                         </div>
                                                     ) : (
-                                                        <div className="flex items-center gap-2">
-                                                            <div className="size-7 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <div className="hidden 2xl:flex size-7 shrink-0 rounded-full bg-muted items-center justify-center text-muted-foreground">
                                                                 <Activity className="size-3.5" />
                                                             </div>
-                                                            <div>
-                                                                <span className="text-xs font-medium text-foreground">System Routine</span>
-                                                                <div className="text-[10px] text-muted-foreground">Automated</div>
+                                                            <div className="min-w-0">
+                                                                <span className="text-xs font-medium text-foreground block truncate">System Routine</span>
+                                                                <div className="text-[11px] text-muted-foreground truncate">Automated</div>
                                                             </div>
                                                         </div>
                                                     )}
                                                 </td>
 
-                                                {/* Activity Description */}
-                                                <td className="px-5 py-4">
-                                                    <div className="flex flex-col gap-0.5 max-w-md">
-                                                        <div className="font-semibold text-xs text-foreground flex items-center gap-1.5">
-                                                            <span>{humanAction}</span>
+                                                {/* Activity */}
+                                                <td className="px-3 py-3 align-middle">
+                                                    <div className="flex flex-col gap-0.5 min-w-0 max-w-[210px] 2xl:max-w-md">
+                                                        <div className="font-semibold text-xs text-foreground truncate" title={humanAction}>
+                                                            {humanAction}
                                                         </div>
-                                                        <p className="text-xs text-muted-foreground line-clamp-1">
+                                                        <p className="text-[11px] text-muted-foreground truncate" title={description}>
                                                             {description}
                                                         </p>
                                                     </div>
                                                 </td>
 
-                                                {/* Affected Record */}
-                                                <td className="px-5 py-4 whitespace-nowrap">
-                                                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-muted/40 px-2.5 py-1 text-xs">
-                                                        <span className="font-medium text-foreground">
+                                                {/* Related Record */}
+                                                <td className="px-3 py-3 align-middle">
+                                                    <div className="inline-flex max-w-[165px] 2xl:max-w-[210px] items-center gap-1.5 rounded-lg border border-border/80 bg-muted/40 px-2 py-1 text-xs">
+                                                        <span className="font-medium text-foreground shrink-0">
                                                             {affectedRecord.type}
                                                         </span>
                                                         {affectedRecord.reference && (
                                                             <>
-                                                                <span className="text-muted-foreground/50">•</span>
-                                                                <span className="font-semibold text-brand-burgundy dark:text-[#C8A96B]">
+                                                                <span className="text-muted-foreground/50 shrink-0">•</span>
+                                                                <span className="font-semibold text-brand-burgundy dark:text-[#C8A96B] truncate" title={affectedRecord.reference}>
                                                                     {affectedRecord.reference}
                                                                 </span>
                                                             </>
@@ -493,26 +514,69 @@ export default function AuditLogsPage({
                                                     </div>
                                                 </td>
 
-                                                {/* Result */}
-                                                <td className="px-5 py-4 whitespace-nowrap">
+                                                {/* Status */}
+                                                <td className="px-3 py-3 whitespace-nowrap align-middle">
                                                     {renderResultBadge(log)}
                                                 </td>
 
-                                                {/* Details Action */}
-                                                <td className="px-5 py-4 text-right whitespace-nowrap">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedLog(log);
-                                                            setShowDiagnostics(false);
-                                                        }}
-                                                        className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted"
-                                                    >
-                                                        <Eye className="mr-1 h-3.5 w-3.5" />
-                                                        View Details
-                                                    </Button>
+                                                {/* Actions */}
+                                                <td
+                                                    className="px-3 py-3 text-right whitespace-nowrap align-middle"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
+                                                    <div className="inline-flex items-center justify-end gap-1">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="icon"
+                                                            onClick={() => {
+                                                                setSelectedLog(log);
+                                                                setShowDiagnostics(false);
+                                                            }}
+                                                            className="size-8 hover:bg-muted/60"
+                                                            aria-label={`View activity details ${log.id}`}
+                                                            title="View Details"
+                                                        >
+                                                            <Eye className="size-3.5 text-muted-foreground" />
+                                                        </Button>
+
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="size-8 text-muted-foreground hover:text-foreground"
+                                                                    aria-label={`Actions for activity ${log.id}`}
+                                                                >
+                                                                    <MoreHorizontal className="size-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end" className="w-52">
+                                                                <DropdownMenuItem
+                                                                    onClick={() => {
+                                                                        setSelectedLog(log);
+                                                                        setShowDiagnostics(false);
+                                                                    }}
+                                                                    className="gap-2 text-xs"
+                                                                >
+                                                                    <Eye className="size-3.5" />
+                                                                    View Details
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => copyActivityReference(log.id, referenceValue)}
+                                                                    className="gap-2 text-xs"
+                                                                >
+                                                                    {copiedLogId === log.id ? (
+                                                                        <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                                    ) : (
+                                                                        <Copy className="size-3.5" />
+                                                                    )}
+                                                                    {copiedLogId === log.id
+                                                                        ? 'Copied Reference'
+                                                                        : `Copy Reference (${referenceValue})`}
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -520,6 +584,62 @@ export default function AuditLogsPage({
                                 )}
                             </tbody>
                         </table>
+                    </div>
+
+                    {/* Responsive Mobile Cards (< 768px) */}
+                    <div className="grid gap-3 p-3 md:hidden">
+                        {logs.data.length === 0 ? (
+                            <div className="py-10 text-center text-xs text-muted-foreground">
+                                No activity records found.
+                            </div>
+                        ) : (
+                            logs.data.map((log) => {
+                                const humanAction = getHumanAction(log);
+                                const description = getHumanDescription(log);
+                                const affectedRecord = getAffectedRecord(log);
+
+                                return (
+                                    <article
+                                        key={log.id}
+                                        className="rounded-xl border border-border/80 bg-background/40 p-3.5 space-y-2.5"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <div className="font-semibold text-xs text-foreground truncate">
+                                                    {humanAction}
+                                                </div>
+                                                <div className="text-[11px] text-muted-foreground mt-0.5">
+                                                    {formatDate(log.created_at)} ·{' '}
+                                                    {new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </div>
+                                            </div>
+                                            {renderResultBadge(log)}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground line-clamp-2">
+                                            {description}
+                                        </p>
+                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60 text-xs">
+                                            <span className="text-muted-foreground truncate">
+                                                {log.user ? log.user.name : 'System Routine'} · {affectedRecord.type}
+                                                {affectedRecord.reference ? ` (${affectedRecord.reference})` : ''}
+                                            </span>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-7 px-2.5 text-xs shrink-0"
+                                                onClick={() => {
+                                                    setSelectedLog(log);
+                                                    setShowDiagnostics(false);
+                                                }}
+                                            >
+                                                <Eye className="size-3 mr-1" />
+                                                Details
+                                            </Button>
+                                        </div>
+                                    </article>
+                                );
+                            })
+                        )}
                     </div>
 
                     {/* Pagination */}

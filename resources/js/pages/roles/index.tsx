@@ -142,7 +142,7 @@ export default function RolesIndex({
                 {/* Roles Table */}
                 <Panel title="Departmental Roles & Authority Matrix">
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[850px] table-fixed border-collapse text-left text-sm">
+                        <table className="w-full min-w-[720px] table-fixed border-collapse text-left text-sm">
                             <colgroup>
                                 <col className="w-[36%]" />
                                 <col className="w-[18%]" />

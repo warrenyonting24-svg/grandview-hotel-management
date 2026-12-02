@@ -447,17 +447,17 @@ export default function PaymentVerificationsIndex({
                 {/* 4. Verification Table */}
                 <div className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm">
                     <div className="overflow-x-auto min-w-0">
-                        <table className="w-full min-w-[980px] text-left text-sm border-collapse">
+                        <table className="w-full min-w-[780px] text-left text-sm border-collapse">
                             <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground select-none">
                                 <tr>
-                                    <th className="w-[130px] whitespace-nowrap px-4 py-3 sm:px-5">Verification ID</th>
-                                    <th className="w-[140px] whitespace-nowrap px-4 py-3 sm:px-5">Booking Ref</th>
-                                    <th className="min-w-[190px] max-w-[240px] px-4 py-3 sm:px-5">Customer / Guest</th>
-                                    <th className="min-w-[180px] max-w-[240px] px-4 py-3 sm:px-5">Payment Method & Ref</th>
-                                    <th className="w-[130px] whitespace-nowrap px-4 py-3 sm:px-5 text-right">Amount</th>
-                                    <th className="w-[130px] whitespace-nowrap px-4 py-3 sm:px-5 text-center">Status</th>
-                                    <th className="min-w-[160px] px-4 py-3 sm:px-5">Verified By</th>
-                                    <th className="w-[140px] whitespace-nowrap px-4 py-3 sm:px-5 text-right">Actions</th>
+                                    <th className="whitespace-nowrap px-3 py-3">Verification ID</th>
+                                    <th className="whitespace-nowrap px-3 py-3">Booking Ref</th>
+                                    <th className="px-3 py-3">Customer / Guest</th>
+                                    <th className="px-3 py-3">Payment Method & Ref</th>
+                                    <th className="whitespace-nowrap px-3 py-3 text-right">Amount</th>
+                                    <th className="whitespace-nowrap px-3 py-3 text-center">Status</th>
+                                    <th className="px-3 py-3">Verified By</th>
+                                    <th className="whitespace-nowrap px-3 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border">
@@ -488,12 +488,12 @@ export default function PaymentVerificationsIndex({
                                     verifications.data.map((item) => (
                                         <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                                             {/* 1. Verification ID */}
-                                            <td className="w-[130px] whitespace-nowrap px-4 py-3.5 sm:px-5 font-mono text-xs font-semibold text-foreground">
+                                            <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-foreground">
                                                 VER-{String(item.id).padStart(5, '0')}
                                             </td>
 
                                             {/* 2. Booking Ref */}
-                                            <td className="w-[140px] whitespace-nowrap px-4 py-3.5 sm:px-5 font-mono text-xs text-foreground">
+                                            <td className="whitespace-nowrap px-3 py-3 font-mono text-xs text-foreground">
                                                 <a
                                                     href={`/reservations/${item.reservation_id}`}
                                                     className="font-medium text-[#851638] dark:text-[#D8B56D] hover:underline"
@@ -508,7 +508,7 @@ export default function PaymentVerificationsIndex({
                                             </td>
 
                                             {/* 3. Customer / Guest */}
-                                            <td className="min-w-[190px] max-w-[240px] px-4 py-3.5 sm:px-5">
+                                            <td className="max-w-[180px] px-3 py-3">
                                                 <div className="font-medium text-foreground truncate">
                                                     {item.reservation?.guest
                                                         ? `${item.reservation.guest.first_name} ${item.reservation.guest.last_name}`
@@ -520,7 +520,7 @@ export default function PaymentVerificationsIndex({
                                             </td>
 
                                             {/* 4. Payment Method & Ref */}
-                                            <td className="min-w-[180px] max-w-[240px] px-4 py-3.5 sm:px-5">
+                                            <td className="max-w-[170px] px-3 py-3">
                                                 <div className="flex items-center gap-1.5 font-medium text-foreground capitalize">
                                                     <span>{item.payment?.payment_method?.replace('_', ' ') ?? '—'}</span>
                                                     {item.payment?.has_proof && (
@@ -537,12 +537,12 @@ export default function PaymentVerificationsIndex({
                                             </td>
 
                                             {/* 5. Amount */}
-                                            <td className="w-[130px] whitespace-nowrap px-4 py-3.5 sm:px-5 text-right font-serif text-sm font-bold tabular-nums text-foreground">
+                                            <td className="whitespace-nowrap px-3 py-3 text-right font-serif text-sm font-bold tabular-nums text-foreground">
                                                 {formatCurrency(item.payment?.amount ?? 0)}
                                             </td>
 
                                             {/* 6. Status */}
-                                            <td className="w-[130px] whitespace-nowrap px-4 py-3.5 sm:px-5 text-center">
+                                            <td className="whitespace-nowrap px-3 py-3 text-center">
                                                 {item.status === 'verified' && (
                                                     <Badge variant="outline" className="border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium">
                                                         <CheckCircle2 className="mr-1 size-3" />
@@ -564,7 +564,7 @@ export default function PaymentVerificationsIndex({
                                             </td>
 
                                             {/* 7. Verified By */}
-                                            <td className="min-w-[160px] px-4 py-3.5 sm:px-5 text-xs text-muted-foreground">
+                                            <td className="px-3 py-3 text-xs text-muted-foreground">
                                                 {item.verified_by ? (
                                                     <div>
                                                         <div className="font-medium text-foreground">{item.verified_by.name}</div>
@@ -576,7 +576,7 @@ export default function PaymentVerificationsIndex({
                                             </td>
 
                                             {/* 8. Actions */}
-                                            <td className="w-[140px] whitespace-nowrap px-4 py-3.5 sm:px-5 text-right">
+                                            <td className="whitespace-nowrap px-3 py-3 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <Button
                                                         size="sm"

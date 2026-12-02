@@ -504,21 +504,21 @@ export default function Rooms({
 
                             {/* Desktop & Tablet Table */}
                             <div className="hidden md:block overflow-x-auto">
-                                <table className="w-full text-left text-xs min-w-[1080px]">
+                                <table className="w-full text-left text-xs min-w-[900px]">
                                     <thead className="border-b border-border/80 bg-muted/40 font-semibold uppercase tracking-wider text-muted-foreground">
                                         <tr>
-                                            <th scope="col" className="px-4 py-3.5">Room</th>
-                                            <th scope="col" className="px-4 py-3.5">Photo</th>
-                                            <th scope="col" className="px-4 py-3.5">Type</th>
-                                            <th scope="col" className="px-4 py-3.5">Floor</th>
-                                            <th scope="col" className="px-4 py-3.5">Capacity</th>
-                                            <th scope="col" className="px-4 py-3.5 text-right">Rate / night</th>
-                                            <th scope="col" className="px-4 py-3.5">Status</th>
-                                            <th scope="col" className="px-4 py-3.5">Guest</th>
-                                            <th scope="col" className="px-4 py-3.5">Stay</th>
-                                            <th scope="col" className="px-4 py-3.5">Reservation</th>
-                                            <th scope="col" className="px-4 py-3.5">State</th>
-                                            {canManage && <th scope="col" className="px-4 py-3.5 text-right">Actions</th>}
+                                            <th scope="col" className="px-3 py-3">Room</th>
+                                            <th scope="col" className="px-3 py-3">Photo</th>
+                                            <th scope="col" className="px-3 py-3">Type</th>
+                                            <th scope="col" className="px-3 py-3">Floor</th>
+                                            <th scope="col" className="px-3 py-3">Capacity</th>
+                                            <th scope="col" className="px-3 py-3 text-right">Rate / night</th>
+                                            <th scope="col" className="px-3 py-3">Status</th>
+                                            <th scope="col" className="px-3 py-3">Guest</th>
+                                            <th scope="col" className="px-3 py-3">Stay</th>
+                                            <th scope="col" className="px-3 py-3">Reservation</th>
+                                            <th scope="col" className="px-3 py-3">State</th>
+                                            {canManage && <th scope="col" className="px-3 py-3 text-right">Actions</th>}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/60">

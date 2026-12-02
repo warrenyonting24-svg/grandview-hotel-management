@@ -421,19 +421,19 @@ export default function StaffIndex({
                                         <table className="w-full text-left text-sm">
                                             <thead className="border-b border-border/80 bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                                 <tr>
-                                                    <th scope="col" className="px-5 py-3.5 min-w-[240px]">
+                                                    <th scope="col" className="px-4 py-3.5 min-w-[200px]">
                                                         Staff Member
                                                     </th>
-                                                    <th scope="col" className="px-5 py-3.5 min-w-[200px]">
+                                                    <th scope="col" className="px-4 py-3.5 min-w-[180px]">
                                                         Email Address
                                                     </th>
-                                                    <th scope="col" className="px-5 py-3.5 min-w-[140px]">
+                                                    <th scope="col" className="px-4 py-3.5 min-w-[120px]">
                                                         Role
                                                     </th>
-                                                    <th scope="col" className="px-5 py-3.5 min-w-[120px]">
+                                                    <th scope="col" className="px-4 py-3.5 min-w-[100px]">
                                                         Status
                                                     </th>
-                                                    <th scope="col" className="px-5 py-3.5 text-right min-w-[150px]">
+                                                    <th scope="col" className="px-4 py-3.5 text-right min-w-[130px]">
                                                         Actions
                                                     </th>
                                                 </tr>
